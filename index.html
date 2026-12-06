@@ -52,9 +52,22 @@
     if (saved) document.getElementById('url').value = saved;
   }
 
-  // ?config dans l'adresse = changer le lien enregistré
-  if (saved && !params.has('config')) {
+  // Lancé depuis le raccourci de l'écran d'accueil ?
+  const fromShortcut = window.matchMedia('(display-mode: standalone)').matches
+    || window.matchMedia('(display-mode: fullscreen)').matches
+    || window.matchMedia('(display-mode: minimal-ui)').matches
+    || window.navigator.standalone === true;
+
+  if (saved && fromShortcut && !params.has('config')) {
+    // Depuis le raccourci : ouverture directe de l'appli
     location.replace(saved);
+  } else if (saved && !params.has('config')) {
+    // Dans le navigateur : on reste sur cette page pour pouvoir l'ajouter à l'écran d'accueil
+    document.getElementById('go').innerHTML =
+      '<p>Lien enregistré ✓<br><br>Pour créer le raccourci avec le logo, fais maintenant<br><b>Menu ⋮ → Ajouter à l\'écran d\'accueil</b><br>(ou « Installer l\'application ») depuis cette page.</p>' +
+      '<button id="open">Ouvrir IDKDO</button>' +
+      '<div class="small"><a href="?config">Modifier le lien</a></div>';
+    document.getElementById('open').onclick = () => location.href = saved;
   } else {
     showSetup();
   }
@@ -68,8 +81,7 @@
     try { localStorage.setItem(KEY, v); } catch (e) {}
     document.getElementById('err').textContent = '';
     document.getElementById('setup').innerHTML =
-      '<p>✓ Lien enregistré.<br><br>Ajoute maintenant cette page à l\'écran d\'accueil (menu ⋮ → Ajouter à l\'écran d\'accueil), puis touche le bouton ci-dessous pour vérifier.</p>' +
-      '<button onclick="location.replace(\'' + v.replace(/'/g, "\\'") + '\')">Ouvrir IDKDO</button>';
+      '<p>✓ Lien enregistré.<br><br>Fais maintenant <b>Menu ⋮ → Ajouter à l\'écran d\'accueil</b><br>(ou « Installer l\'application ») depuis cette page.<br><br>Ensuite, ouvre IDKDO avec le nouveau raccourci.</p>';
   };
 </script>
 </body>
