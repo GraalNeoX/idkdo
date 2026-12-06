@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IDKDO</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
+<meta name="theme-color" content="#1f4d3a">
+<meta name="apple-mobile-web-app-title" content="IDKDO">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #1f4d3a; color: #fff; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; }
+  .box { width: 100%; max-width: 420px; text-align: center; }
+  img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+  h1 { font-size: 28px; letter-spacing: .05em; margin: 16px 0 6px; }
+  p { opacity: .8; font-size: 15px; line-height: 1.4; margin: 0 0 18px; }
+  input { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; }
+  button { width: 100%; margin-top: 10px; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 700;
+           background: #c0392b; color: #fff; cursor: pointer; }
+  .err { color: #ffd2cc; font-size: 14px; min-height: 20px; margin-top: 8px; }
+  .small { font-size: 13px; opacity: .7; margin-top: 18px; }
+  .small a { color: #fff; }
+  #setup { display: none; }
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="logo.png" alt="IDKDO">
+  <h1>IDKDO</h1>
+  <div id="go"><p>Ouverture…</p></div>
+  <div id="setup">
+    <p>Colle le lien de ton appli<br>(celui qui finit par <b>/exec</b>).</p>
+    <input id="url" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <button id="save">Enregistrer</button>
+    <div class="err" id="err"></div>
+    <div class="small">Le lien reste uniquement sur ce téléphone.</div>
+  </div>
+</div>
+<script>
+  // Le lien de l'appli est stocké seulement dans ce navigateur, jamais dans le dépôt.
+  const KEY = 'idkdo-url';
+  const params = new URLSearchParams(location.search);
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) {}
+
+  function showSetup() {
+    document.getElementById('go').style.display = 'none';
+    document.getElementById('setup').style.display = 'block';
+    if (saved) document.getElementById('url').value = saved;
+  }
+
+  // ?config dans l'adresse = changer le lien enregistré
+  if (saved && !params.has('config')) {
+    location.replace(saved);
+  } else {
+    showSetup();
+  }
+
+  document.getElementById('save').onclick = () => {
+    const v = document.getElementById('url').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/.test(v)) {
+      document.getElementById('err').textContent = "Ce lien ne ressemble pas à un lien d'appli Apps Script (…/exec).";
+      return;
+    }
+    try { localStorage.setItem(KEY, v); } catch (e) {}
+    document.getElementById('err').textContent = '';
+    document.getElementById('setup').innerHTML =
+      '<p>✓ Lien enregistré.<br><br>Ajoute maintenant cette page à l\'écran d\'accueil (menu ⋮ → Ajouter à l\'écran d\'accueil), puis touche le bouton ci-dessous pour vérifier.</p>' +
+      '<button onclick="location.replace(\'' + v.replace(/'/g, "\\'") + '\')">Ouvrir IDKDO</button>';
+  };
+</script>
+</body>
+</html>

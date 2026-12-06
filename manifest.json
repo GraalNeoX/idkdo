@@ -1,0 +1,14 @@
+{
+  "name": "IDKDO",
+  "short_name": "IDKDO",
+  "description": "Idées cadeaux et événements",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1f4d3a",
+  "theme_color": "#1f4d3a",
+  "icons": [
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
