@@ -759,7 +759,20 @@ history.replaceState({ base: true }, '');
 armBack();
 
 /* ---------- Mode hors ligne / ouverture rapide ---------- */
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Quand une nouvelle version de l'appli est publiée, elle se charge et l'appli se recharge toute seule
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading || $('ov').classList.contains('on')) return;
+    reloading = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // Vérifie aussi les mises à jour quand on revient sur l'appli
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update());
+  });
+}
 </script>
 </body>
 </html>
