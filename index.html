@@ -268,7 +268,9 @@ async function rawCall(url, key, fn, args) {
   // text/plain évite la requête de vérification CORS, refusée par Apps Script
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                body: JSON.stringify({ key, action: fn, args }) });
-  const res = await r.json();
+  let res;
+  try { res = await r.json(); }
+  catch (e) { throw new Error('ACCES'); }   // page de connexion Google au lieu d'une réponse : accès pas sur « Tout le monde »
   if (!res.ok) throw new Error(res.error || 'Erreur serveur');
   return res.data;
 }
@@ -703,7 +705,8 @@ $('cfgSave').onclick = async () => {
     setData(data); toast('Connecté ✓');
   } catch (e) {
     $('cfgErr').textContent = /Clé invalide/.test(e.message) ? 'Clé incorrecte.'
-      : "Impossible de joindre le script. Vérifie le lien et que l'accès est sur « Tout le monde ».";
+      : /Action inconnue/.test(e.message) ? "Le script répond, mais c'est l'ancienne version : enregistre le nouveau Code.gs puis déploie une nouvelle version."
+      : "Impossible de joindre le script. Le déploiement demande encore une connexion Google : mets « Qui a accès » sur « Tout le monde » (pas « Tout le monde avec un compte Google »).";
   }
 };
 
