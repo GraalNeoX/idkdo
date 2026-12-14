@@ -54,10 +54,11 @@
   .loading { text-align: center; padding: 70px; color: var(--doux); }
   .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
   .b-Offert { background: var(--vert-clair); color: var(--vert); }
-  .b-Idée { background: var(--or-clair); color: var(--or); }
-  .b-Acheté { background: #e8eefc; color: #2f55b5; }
-  .b-Retourné, .b-Archivée { background: #eee; color: #888; }
-  .b-À_offrir { background: var(--rouge-clair); color: var(--rouge); }
+  .b-A_acheter_commander { background: var(--or-clair); color: var(--or); }
+  .b-En_cours_de_livraison { background: #f1e8fb; color: #7a3fb0; }
+  .b-Achete { background: #e8eefc; color: #2f55b5; }
+  .b-Retourne, .b-Archivee { background: #eee; color: #888; }
+  .b-A_offrir { background: var(--rouge-clair); color: var(--rouge); }
   .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .links .link { margin-top: 0; }
   .link { display: inline-block; font-size: 13px; text-decoration: none; color: #1a5fb4; background: #eef4fc; padding: 4px 9px; border-radius: 8px; margin-top: 6px; }
@@ -229,7 +230,9 @@
 <script>
 /* ================= État & utilitaires ================= */
 const OCCASIONS = ['Noël', 'Saint-Nicolas', 'Anniversaire', 'Autre'];   // ordre d'affichage dans une même année
-const STATUTS_C = ['Idée', 'Acheté', 'Offert', 'Retourné'];
+const TO_BUY = 'À acheter / commander', SHIPPING = 'En cours de livraison';
+const STATUTS_C = [TO_BUY, SHIPPING, 'Acheté', 'Offert'];   // statuts d'un cadeau dans un événement
+const statusOpts = cur => cur && !STATUTS_C.includes(cur) ? [...STATUTS_C, cur] : STATUTS_C;   // garde un ancien statut (ex. Retourné)
 const STATUTS_I = ['À offrir', 'Offert', 'Archivée'];
 const S = { data: null, tab: 'idees', q: '', ideaPerson: 'all', othersOpen: false, person: null, open: {}, ideaOpen: {} };
 
@@ -241,7 +244,7 @@ const domain = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 const people = name => String(name || '').split('/').map(s => s.trim()).filter(Boolean);
 const joinPeople = arr => arr.join(' / ');
 const isJoint = name => people(name).length > 1;
-const bcls = s => 'b-' + String(s || '').replace(/\s+/g, '_');
+const bcls = s => 'b-' + String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '');
 const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const URL_RE = /https?:\/\/[^\s]+/g;
 /** Tous les liens d'une saisie : colonne Lien (un par ligne) + ceux restés dans les notes. */
@@ -288,7 +291,8 @@ async function call(fn, ...args) {
 }
 function saveCache() { if (S.data) store.set(CACHE, JSON.stringify(S.data)); }
 // ancien statut "Prévu" affiché comme "Idée" (remplacé dans le Sheet au prochain enregistrement)
-const fixItem = it => { if (it && it['Statut'] === 'Prévu') it['Statut'] = 'Idée'; return it; };
+// anciens statuts « Prévu » / « Idée » → « À acheter / commander » (corrigés dans le Sheet au prochain enregistrement)
+const fixItem = it => { if (it && (it['Statut'] === 'Prévu' || it['Statut'] === 'Idée')) it['Statut'] = TO_BUY; return it; };
 function setData(d) { d.cadeaux.forEach(fixItem); S.data = d; saveCache(); render(); }
 /** Rechargement complet : seulement en cas d'erreur, pour resynchroniser avec le Sheet. */
 async function load() { setData(await call('getData')); }
@@ -316,7 +320,7 @@ function allPeople() {
 }
 
 /* ================= Version de l'appli ================= */
-const APP_VERSION = 6;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+const APP_VERSION = 7;   // à augmenter à chaque publication (avec VERSION dans sw.js)
 /** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
 async function forceUpdate() {
   toast('Mise à jour…');
@@ -414,14 +418,15 @@ function renderHisto() {
     gifts.forEach(g => (byRecip[g['Personne'] || '—'] ||= []).push(g));
     const recips = Object.keys(byRecip).sort((a, b) => (isJoint(a) - isJoint(b)) || a.localeCompare(b, 'fr'));
     const nbPers = new Set(gifts.flatMap(g => people(g['Personne']))).size;
-    const planned = gifts.filter(g => g['Statut'] === 'Idée').length;
+    const planned = gifts.filter(g => g['Statut'] === TO_BUY).length;
+    const shipping = gifts.filter(g => g['Statut'] === SHIPPING).length;
     const bought = gifts.filter(g => g['Statut'] === 'Acheté').length;
     const [ico, cls] = evIcon(ev.occ);
     h += `<div class="event ${open ? 'open' : ''}">
       <div class="event-head" onclick="toggleEv('${js(key)}', ${!open})">
         <div class="event-ico ${cls}">${ico}</div>
         <div class="ttl"><b>${esc(evTitle(ev.occ, ev.label, ev.year))}</b>
-          <small>${gifts.length} cadeau${gifts.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${planned ? ` · <span style="color:var(--or)">${planned} idée${planned > 1 ? 's' : ''}</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
+          <small>${gifts.length} cadeau${gifts.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${planned ? ` · <span style="color:var(--or)">${planned} à acheter</span>` : ''}${shipping ? ` · <span style="color:#7a3fb0">${shipping} en livraison</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
         <span class="chev">›</span>
       </div>
       <div class="event-body">
@@ -446,7 +451,7 @@ function giftLine(g, extra = '') {
 }
 
 /* ---------- 👥 Personnes : cadeaux offerts et prévus uniquement ---------- */
-const givenOrPlanned = g => ['Offert', 'Idée', 'Acheté'].includes(g['Statut']);
+const givenOrPlanned = g => STATUTS_C.includes(g['Statut']);
 
 function renderPersonnes() {
   if (S.person) return renderPerson(S.person);
@@ -476,7 +481,7 @@ function renderPerson(name) {
     .filter(g => givenOrPlanned(g) && people(g['Personne']).some(p => p.toLowerCase() === k))
     .filter(g => !S.q || match(g, ['Cadeau', 'Notes', 'Année', 'Occasion', 'Événement']) || norm(name).includes(norm(S.q)))
     .sort((a, b) => b['Année'] - a['Année'] || OCCASIONS.indexOf(a['Occasion']) - OCCASIONS.indexOf(b['Occasion']));
-  const planned = gifts.filter(g => g['Statut'] === 'Idée' || g['Statut'] === 'Acheté');
+  const planned = gifts.filter(g => g['Statut'] !== 'Offert');
   const given = gifts.filter(g => g['Statut'] === 'Offert');
   const line = g => giftLine(g, `<div class="ev">${esc(evTitle(g['Occasion'], evLabel(g), g['Année']))}${isJoint(g['Personne']) ? ` · <span class="joint">👥 avec ${esc(people(g['Personne']).filter(p => p.toLowerCase() !== k).join(', '))}</span>` : ''}</div>`);
   let h = `<div style="display:flex;justify-content:space-between;align-items:center"><button class="back" onclick="openPerson(null)">‹ Toutes les personnes</button>
@@ -491,6 +496,7 @@ function renderPerson(name) {
 async function hidePerson(name) {
   if (!confirm(`Retirer ${name} des listes et des suggestions ?\n\nSon historique de cadeaux est conservé, et tu pourras la rétablir en bas de l'onglet Personnes.`)) return;
   S.data.hidden = [...(S.data.hidden || []), name.toLowerCase()]; saveCache();
+  if (S.person) navPop('person');
   S.person = null; render(); toast(name + ' retiré(e)');
   background('setHidden', S.data.hidden);
 }
@@ -502,8 +508,28 @@ async function unhidePerson(name) {
 function setF(k, v) { S[k] = v; render(); }
 function toggleIdeas(p, v) { S.ideaOpen[p] = v; render(); }
 function toggleEv(key, v) { S.open[key] = v; render(); }
-function openPerson(n) { S.person = n; render(); window.scrollTo(0, 0); }
-function closeForm() { $('ov').classList.remove('on'); }
+function openPerson(n) {
+  if (n && !S.person) navPush('person');
+  else if (!n && S.person) navPop('person');
+  S.person = n; render(); window.scrollTo(0, 0);
+}
+function showSheet() { $('ov').classList.add('on'); navPush('modal'); bindEvName(); }
+function closeForm() { if (!$('ov').classList.contains('on')) return; $('ov').classList.remove('on'); navPop('modal'); }
+
+/* ---------- Bouton retour du téléphone ----------
+   Chaque fenêtre ouverte (idée, cadeau, fiche personne, autre onglet) ajoute une étape
+   à l'historique au moment où on la touche ; le retour referme la dernière ouverte.
+   (Firefox et Chrome ignorent les étapes créées sans toucher l'écran : c'était la cause de l'écran noir.) */
+let skipPop = 0;
+function navPush(kind) { history.pushState({ kind }, ''); }
+function navPop(kind) { if (history.state && history.state.kind === kind) { skipPop++; history.back(); } }
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop--; return; }
+  if ($('setup').classList.contains('on')) return;
+  if ($('ov').classList.contains('on')) $('ov').classList.remove('on');
+  else if (S.person) { S.person = null; render(); }
+  else if (S.tab !== 'idees') { S.tab = 'idees'; render(); window.scrollTo(0, 0); }
+});
 function editItem(type, id) { openForm(type, S.data[type].find(x => x.ID === id)); }
 
 /* Sélecteur de personnes (plusieurs = cadeau commun) */
@@ -597,7 +623,7 @@ function openForm(type, item, def) {
     ${destSelect(def)}
     ${field('Cadeau / idée', 'titre', title)}
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
-    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift ? (item['Statut'] || 'Idée') : 'Idée', '', STATUTS_C)}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
+    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift ? (item['Statut'] || TO_BUY) : TO_BUY, '', statusOpts(wasGift ? item['Statut'] : ''))}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
     ${linksField(item)}${field('Notes', 'Notes', notesOf(item), 'textarea')}
     <div class="hint" id="movehint"></div>
     <div class="btns">${isNew ? '' : `<button type="button" class="danger" onclick="del('${type}','${item.ID}')">🗑</button>`}
@@ -608,7 +634,7 @@ function openForm(type, item, def) {
     $('f').Occasion.value = item['Occasion'] || 'Noël';
     $('f')['Année'].value = item['Année'] || thisYear;
   }
-  $('ov').classList.add('on'); bindEvName();
+  showSheet();
   const sync = () => {
     const v = $('dest').value, toIdea = v === 'idea';
     $('newev').style.display = v === 'new' ? '' : 'none';
@@ -676,14 +702,14 @@ function giveIdea(id) {
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
     <div class="grid2">${field('Événement', 'occ', 'Noël', '', OCCASIONS)}${field('Année', 'annee', thisYear, 'number')}</div>
     ${evNameField('label', 'Noël', '')}
-    <div class="grid2">${field('Statut', 'statut', 'Idée', '', STATUTS_C)}${field('Prix (€)', 'prix', i['Prix'], 'number')}</div>
+    <div class="grid2">${field('Statut', 'statut', TO_BUY, '', STATUTS_C)}${field('Prix (€)', 'prix', i['Prix'], 'number')}</div>
     <label>Et l'idée ?</label>
     <div class="seg">
       <label><input type="radio" name="keep" value="0" checked><span>Retirer de mes idées</span></label>
       <label><input type="radio" name="keep" value="1"><span>La garder</span></label>
     </div>
     <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">Ajouter à l'événement</button></div></form>`;
-  $('ov').classList.add('on'); bindEvName();
+  showSheet();
   $('f').onsubmit = async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target).entries());
@@ -714,7 +740,13 @@ function quickAdd(forPerson) {
 }
 
 /* ================= Événements ================= */
-document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.person = null; render(); window.scrollTo(0, 0); });
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
+  const to = b.dataset.tab;
+  if (S.person) navPop('person');
+  if (S.tab === 'idees' && to !== 'idees') navPush('tab');
+  else if (S.tab !== 'idees' && to === 'idees') navPop('tab');
+  S.tab = to; S.person = null; render(); window.scrollTo(0, 0);
+});
 let deb; $('q').oninput = e => { clearTimeout(deb); deb = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 150); };
 $('clr').onclick = () => { $('q').value = ''; S.q = ''; render(); };
 $('ov').onclick = e => { if (e.target.id === 'ov') closeForm(); };
@@ -759,20 +791,6 @@ async function refresh() {
 // Mise à jour quand on revient sur l'appli après l'avoir quittée
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && store.get(CFG_KEY) && !pending) refresh(); });
 
-/* ---------- Bouton retour du téléphone ----------
-   On garde une étape d'historique « tampon » : le retour ferme d'abord la fenêtre ouverte,
-   puis la fiche personne, puis revient aux Idées, au lieu de quitter l'appli. */
-function armBack() { history.pushState({ guard: Date.now() }, ''); }
-window.addEventListener('popstate', () => {
-  if ($('setup').classList.contains('on')) return;
-  if ($('ov').classList.contains('on')) closeForm();
-  else if (S.person) { S.person = null; render(); }
-  else if (S.tab !== 'idees') { S.tab = 'idees'; render(); window.scrollTo(0, 0); }
-  else return;                       // déjà à l'accueil : le retour quitte l'appli normalement
-  armBack();
-});
-history.replaceState({ base: true }, '');
-armBack();
 
 /* ---------- Mode hors ligne / ouverture rapide ---------- */
 if ('serviceWorker' in navigator) {
