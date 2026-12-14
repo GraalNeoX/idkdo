@@ -1,7 +1,7 @@
 // IDKDO — service worker : l'appli s'ouvre instantanément depuis le cache,
 // puis la nouvelle version (si elle existe) est téléchargée en arrière-plan
 // et utilisée à l'ouverture suivante.
-const VERSION = 'idkdo-v3';
+const VERSION = 'idkdo-v4';
 const FILES = ['./', './index.html', './manifest.json', './logo.png'];
 
 self.addEventListener('install', e => {

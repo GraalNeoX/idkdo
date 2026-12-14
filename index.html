@@ -414,7 +414,7 @@ function renderHisto() {
           <div class="recip-name">${esc(r)}${isJoint(r) ? '<br><span class="joint">👥 commun</span>' : ''}</div>
           <div class="recip-gifts">${byRecip[r].map(g => giftLine(g)).join('')}</div>
         </div>`).join('')}
-        <button class="event-add" onclick="openForm('cadeaux',{'Année':${ev.year},'Occasion':'${js(ev.occ)}','Événement':'${js(ev.label)}'})">+ Ajouter un cadeau à cet événement</button>
+        <button class="event-add" onclick="openForm('idees',{},'${js(key)}')">+ Ajouter un cadeau à cet événement</button>
       </div>
     </div>`;
   });
@@ -536,46 +536,112 @@ function linksField(item) {
     <button type="button" class="addlink" onclick="document.getElementById('links').insertAdjacentHTML('beforeend', linkInput())">+ Ajouter un lien</button></div>`;
 }
 
-function openForm(type, item) {
+/* ---------- Formulaire unique : idée ou cadeau, avec choix « Où ? » ----------
+   « Où ? » = Mes idées, un événement existant ou un nouvel événement.
+   Changer la destination déplace la saisie : idée → événement, ou événement → idées. */
+const evOptKey = ev => `${ev.year}|${ev.occ}|${ev.label}`;
+function destSelect(def) {
+  const evs = events();
+  return `<div><label>Où ?</label><select name="dest" id="dest">
+    <option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>
+    <optgroup label="Dans un événement">
+      ${evs.map(ev => { const k = evOptKey(ev); return `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${evIcon(ev.occ)[0]} ${esc(evTitle(ev.occ, ev.label, ev.year))}</option>`; }).join('')}
+    </optgroup>
+    <option value="new" ${def === 'new' ? 'selected' : ''}>➕ Nouvel événement…</option>
+  </select></div>
+  <div id="newev" style="display:none">
+    <div class="grid2">${field('Événement', 'Occasion', 'Noël', '', OCCASIONS)}${field('Année', 'Année', thisYear, 'number')}</div>
+    ${evNameField('Événement', 'Noël', '')}
+  </div>`;
+}
+function readDest(d) {
+  if (d.dest === 'idea') return null;
+  if (d.dest === 'new') {
+    const occ = d.Occasion;
+    return { year: Number(d['Année']), occ, label: NAMED.includes(occ) ? (d['Événement'] || '').trim() : '' };
+  }
+  const [year, occ, label] = d.dest.split('|');
+  return { year: Number(year), occ, label: label || '' };
+}
+
+/**
+ * type : 'idees' ou 'cadeaux' (nature actuelle de la saisie)
+ * item : la saisie à modifier, ou des valeurs de départ pour une nouvelle saisie
+ * def  : destination proposée pour une nouvelle saisie ('idea', clé d'événement ou 'new')
+ */
+function openForm(type, item, def) {
   item = item || {};
   const isNew = !item.ID;
+  const wasGift = type === 'cadeaux';
   picked = people(item['Personne']);
-  const body = type === 'cadeaux'
-    ? field('Cadeau', 'Cadeau', item['Cadeau'])
-      + `<div class="grid2">${field('Événement', 'Occasion', item['Occasion'] || 'Noël', '', OCCASIONS)}${field('Année', 'Année', item['Année'] || thisYear, 'number')}</div>`
-      + evNameField('Événement', item['Occasion'] || 'Noël', item['Événement'])
-      + `<div class="grid2">${field('Statut', 'Statut', item['Statut'] || 'Idée', '', STATUTS_C)}${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>`
-      + linksField(item) + field('Notes', 'Notes', notesOf(item), 'textarea')
-    : field('Idée', 'Idée', item['Idée'])
-      + `<div class="grid2">${field('Statut', 'Statut', item['Statut'] || 'À offrir', '', STATUTS_I)}${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>`
-      + linksField(item) + field('Notes', 'Notes', notesOf(item), 'textarea');
-  $('sheet').innerHTML = `<h4>${isNew ? 'Nouveau' : 'Modifier'} ${type === 'cadeaux' ? 'cadeau' : 'idée'}</h4>
-    <form id="f"><label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>${body}
+  if (!def) def = wasGift ? (item['Année'] ? evKey(item) : 'new') : 'idea';
+  if (def !== 'idea' && def !== 'new' && !events().some(ev => evOptKey(ev) === def)) def = 'new';
+  const title = wasGift ? item['Cadeau'] : item['Idée'];
+  $('sheet').innerHTML = `<h4>${isNew ? '➕ Ajouter' : wasGift ? 'Modifier le cadeau' : "Modifier l'idée"}</h4>
+    <form id="f">
+    ${destSelect(def)}
+    ${field('Cadeau / idée', 'titre', title)}
+    <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
+    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift ? (item['Statut'] || 'Idée') : 'Idée', '', STATUTS_C)}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
+    ${linksField(item)}${field('Notes', 'Notes', notesOf(item), 'textarea')}
+    <div class="hint" id="movehint"></div>
     <div class="btns">${isNew ? '' : `<button type="button" class="danger" onclick="del('${type}','${item.ID}')">🗑</button>`}
       <button type="button" class="secondary" onclick="closeForm()">Annuler</button>
       <button type="submit" class="primary">Enregistrer</button></div></form>`;
+  // pré-remplit « Nouvel événement » avec l'événement actuel du cadeau
+  if (wasGift && def === 'new') {
+    $('f').Occasion.value = item['Occasion'] || 'Noël';
+    $('f')['Année'].value = item['Année'] || thisYear;
+  }
   $('ov').classList.add('on'); bindEvName();
+  const sync = () => {
+    const v = $('dest').value, toIdea = v === 'idea';
+    $('newev').style.display = v === 'new' ? '' : 'none';
+    if (v === 'new') $('f').querySelector('.evname').style.display = NAMED.includes($('f').Occasion.value) ? '' : 'none';
+    $('stbox').style.visibility = toIdea ? 'hidden' : 'visible';
+    $('movehint').textContent = isNew ? '' : wasGift && toIdea ? '↩️ Ce cadeau sera retiré de son événement et remis dans tes idées.'
+      : !wasGift && !toIdea ? "🎁 Cette idée sera ajoutée à l'événement et retirée de tes idées." : '';
+  };
+  $('dest').onchange = sync; sync();
+
   $('f').onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const obj = Object.fromEntries(fd.entries());
-    obj['Lien'] = fd.getAll('Lien').map(u => u.trim()).filter(Boolean).join('\n');
+    const d = Object.fromEntries(fd.entries());
+    const lien = fd.getAll('Lien').map(u => u.trim()).filter(Boolean).join('\n');
+    if (!d.titre.trim()) return toast('Indique le cadeau ou l\'idée');
     if (!picked.length) return toast('Choisis au moins une personne');
-    if (!(obj['Cadeau'] || obj['Idée'])) return toast('Indique le cadeau ou l\'idée');
-    obj['Personne'] = joinPeople(picked);
-    if (obj['Année']) obj['Année'] = Number(obj['Année']);
-    obj.ID = item.ID || '';
-    if (type === 'cadeaux') { if (!NAMED.includes(obj['Occasion'])) obj['Événement'] = ''; S.open[evKey(obj)] = true; }
+    const dest = readDest(d);
+    const common = { 'Personne': joinPeople(picked), 'Lien': lien, 'Prix': d.Prix, 'Notes': d.Notes };
+    const newType = dest ? 'cadeaux' : 'idees';
+    const obj = dest
+      ? { ...common, 'Cadeau': d.titre.trim(), 'Année': dest.year, 'Occasion': dest.occ, 'Événement': dest.label, 'Statut': d.Statut }
+      : { ...common, 'Idée': d.titre.trim(), 'Statut': wasGift || isNew ? 'À offrir' : (item['Statut'] || 'À offrir') };
+    if (dest) S.open[evKey(obj)] = true;
     closeForm();
-    if (obj.ID) {
-      // modification : affichage immédiat, enregistrement en arrière-plan
+
+    if (!isNew && newType === type) {
+      // simple modification : affichage immédiat, enregistrement en arrière-plan
+      obj.ID = item.ID;
       upsert(type, obj); render(); toast('Enregistré ✓');
-      background('saveItem', type, obj);
-    } else {
-      // ajout : on attend l'ID attribué par le Sheet (un seul aller-retour)
-      toast('Enregistrement…');
-      try { upsert(type, await call('saveItem', type, obj)); render(); toast('Enregistré ✓'); } catch (err) { load(); }
+      return background('saveItem', type, obj);
     }
+    // nouvelle saisie, ou déplacement idée ⇄ événement
+    obj.ID = '';
+    if (!isNew) {
+      if (wasGift) { S.data.cadeaux = S.data.cadeaux.filter(x => x.ID !== item.ID); }
+      else upsert('idees', { ID: item.ID, 'Statut': 'Offert' });
+      render();
+    }
+    toast('Enregistrement…');
+    try {
+      upsert(newType, await call('saveItem', newType, obj)); render();
+      if (!isNew) {
+        if (wasGift) background('deleteItem', 'cadeaux', item.ID);
+        else background('saveItem', 'idees', { ID: item.ID, 'Statut': 'Offert' });
+      }
+      toast(isNew ? 'Enregistré ✓' : dest ? 'Ajouté à ' + evTitle(dest.occ, dest.label, dest.year) + ' ✓' : 'Remis dans tes idées ✓');
+    } catch (err) { load(); }
   };
 }
 
@@ -624,59 +690,12 @@ function giveIdea(id) {
 }
 
 /* ---------- Bouton + : ajout rapide avec choix de la destination (idée ou événement) ---------- */
-/** forPerson : personne déjà choisie (boutons « + idée » d'une personne ou de « Autres »). */
+/** Bouton + Ajouter (et « + idée ») : nouvelle saisie, destination proposée selon l'onglet. */
 function quickAdd(forPerson) {
   const evs = events();
   const person = forPerson || (S.tab === 'idees' ? (S.ideaPerson !== 'all' ? S.ideaPerson : '') : (S.person || ''));
-  picked = person && (forPerson || person !== OTHERS) ? people(person) : [];
-  const def = S.tab === 'idees' || !evs.length ? 'idea' : `${evs[0].year}|${evs[0].occ}|${evs[0].label}`;
-  const opts = `<option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>
-    <optgroup label="Ajouter à un événement">
-      ${evs.map(ev => { const k = `${ev.year}|${ev.occ}|${ev.label}`; return `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${evIcon(ev.occ)[0]} ${esc(evTitle(ev.occ, ev.label, ev.year))}</option>`; }).join('')}
-    </optgroup>
-    <option value="new">➕ Nouvel événement…</option>`;
-  $('sheet').innerHTML = `<h4>➕ Ajouter</h4>
-    <form id="f">
-    <div><label>Où ?</label><select name="dest" id="dest">${opts}</select></div>
-    <div id="newev" style="display:none">
-      <div class="grid2">${field('Événement', 'Occasion', 'Noël', '', OCCASIONS)}${field('Année', 'Année', thisYear, 'number')}</div>
-      ${evNameField('Événement', 'Noël', '')}
-    </div>
-    ${field('Cadeau / idée', 'titre', '')}
-    <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
-    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', 'Idée', '', STATUTS_C)}</div>${field('Prix (€)', 'Prix', '', 'number')}</div>
-    ${linksField({})}${field('Notes', 'Notes', '', 'textarea')}
-    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form>`;
-  $('ov').classList.add('on'); bindEvName();
-  const sync = () => {
-    const v = $('dest').value;
-    $('newev').style.display = v === 'new' ? '' : 'none';
-    $('stbox').style.visibility = v === 'idea' ? 'hidden' : 'visible';
-  };
-  $('dest').onchange = sync; sync();
-  $('f').onsubmit = async e => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const d = Object.fromEntries(fd.entries());
-    const lien = fd.getAll('Lien').map(u => u.trim()).filter(Boolean).join('\n');
-    if (!d.titre.trim()) return toast('Indique le cadeau ou l\'idée');
-    if (!picked.length) return toast('Choisis au moins une personne');
-    let type, obj;
-    if (d.dest === 'idea') {
-      type = 'idees';
-      obj = { ID: '', 'Personne': joinPeople(picked), 'Idée': d.titre.trim(), 'Lien': lien, 'Prix': d.Prix, 'Statut': 'À offrir', 'Notes': d.Notes };
-    } else {
-      let year, occ, label;
-      if (d.dest === 'new') { year = Number(d['Année']); occ = d.Occasion; label = NAMED.includes(occ) ? (d['Événement'] || '').trim() : ''; }
-      else { [year, occ, label] = d.dest.split('|'); year = Number(year); }
-      type = 'cadeaux';
-      obj = { ID: '', 'Personne': joinPeople(picked), 'Cadeau': d.titre.trim(), 'Année': year, 'Occasion': occ, 'Événement': label || '',
-              'Statut': d.Statut, 'Prix': d.Prix, 'Lien': lien, 'Notes': d.Notes };
-      S.open[evKey(obj)] = true;
-    }
-    closeForm(); toast('Enregistrement…');
-    try { upsert(type, await call('saveItem', type, obj)); render(); toast('Enregistré ✓'); } catch (err) { load(); }
-  };
+  const def = forPerson || S.tab === 'idees' || !evs.length ? 'idea' : evOptKey(evs[0]);
+  openForm('idees', { 'Personne': person && (forPerson || person !== OTHERS) ? person : '' }, def);
 }
 
 /* ================= Événements ================= */
