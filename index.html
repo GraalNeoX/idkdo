@@ -349,7 +349,7 @@ function renderIdees() {
     const open = S.q || S.ideaPerson !== 'all' ? true : (p in S.ideaOpen ? S.ideaOpen[p] : idx === 0);
     left += `<div class="idea-group fold ${open ? 'open' : ''}">
       <div class="idea-group-head" onclick="toggleIdeas('${js(p)}', ${!open})"><span><span class="chev">›</span> ${esc(p)}${isJoint(p) ? '<span class="joint">commun</span>' : ''} <span style="color:var(--doux);font-weight:500;font-size:13px">· ${items.length}</span></span>
-        <button class="add" onclick="event.stopPropagation();openForm('idees',{'Personne':'${js(p)}'})">+ idée</button></div>
+        <button class="add" onclick="event.stopPropagation();quickAdd('${js(p)}')">+ idée</button></div>
       <div class="fold-body">${items.map(ideaRow).join('')}</div>
     </div>`;
   });
@@ -358,7 +358,7 @@ function renderIdees() {
   const right = `<aside class="others ${S.othersOpen ? 'open' : ''}"><div class="idea-group">
     <div class="idea-group-head" onclick="if(window.innerWidth<900)setF('othersOpen',${!S.othersOpen})">
       <span>✨ Autres <span style="color:var(--doux);font-weight:500;font-size:13px">· ${others.length}</span><span class="otoggle">${S.othersOpen ? '▾' : '▸'}</span></span>
-      <button class="add" onclick="event.stopPropagation();openForm('idees',{'Personne':'${OTHERS}'})">+ idée</button></div>
+      <button class="add" onclick="event.stopPropagation();quickAdd('${OTHERS}')">+ idée</button></div>
     <div class="others-body">${others.length ? others.map(ideaRow).join('') : '<div class="empty" style="padding:20px">Aucune idée.</div>'}</div>
   </div></aside>`;
 
@@ -624,10 +624,11 @@ function giveIdea(id) {
 }
 
 /* ---------- Bouton + : ajout rapide avec choix de la destination (idée ou événement) ---------- */
-function quickAdd() {
+/** forPerson : personne déjà choisie (boutons « + idée » d'une personne ou de « Autres »). */
+function quickAdd(forPerson) {
   const evs = events();
-  const person = S.tab === 'idees' ? (S.ideaPerson !== 'all' ? S.ideaPerson : '') : (S.person || '');
-  picked = person && person !== OTHERS ? people(person) : [];
+  const person = forPerson || (S.tab === 'idees' ? (S.ideaPerson !== 'all' ? S.ideaPerson : '') : (S.person || ''));
+  picked = person && (forPerson || person !== OTHERS) ? people(person) : [];
   const def = S.tab === 'idees' || !evs.length ? 'idea' : `${evs[0].year}|${evs[0].occ}|${evs[0].label}`;
   const opts = `<option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>
     <optgroup label="Ajouter à un événement">
