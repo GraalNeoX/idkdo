@@ -169,6 +169,8 @@
   .danger { flex: 0 0 52px !important; background: var(--rouge-clair); color: var(--rouge); }
   .toast { position: fixed; left: 50%; bottom: 95px; transform: translateX(-50%); background: #2b2b2b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
   .toast.on { opacity: 1; }
+  .appver { text-align: center; font-size: 12px; color: var(--doux); padding: 24px 0 8px; }
+  .appver a { color: var(--vert); }
   .sync { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9fd3b5; margin-left: 6px; vertical-align: 1px; opacity: 0; transition: opacity .3s; }
   .sync.on { opacity: 1; animation: pulse 1s infinite alternate; }
   @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
@@ -313,6 +315,18 @@ function allPeople() {
   return Object.values(m).filter(p => !isHidden(p)).sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
+/* ================= Version de l'appli ================= */
+const APP_VERSION = 6;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+/** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
+async function forceUpdate() {
+  toast('Mise à jour…');
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) {}
+  location.replace(location.pathname + '?u=' + Date.now());
+}
+
 /* ================= Rendu ================= */
 function render() {
   if (!S.data) return;
@@ -322,7 +336,8 @@ function render() {
   $('sub').textContent = `${todo} idées en attente · ${S.data.cadeaux.length} cadeaux dans l'historique`;
   $('main').classList.toggle('wide', S.tab === 'idees');
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
-  $('main').innerHTML = S.tab === 'idees' ? renderIdees() : S.tab === 'histo' ? renderHisto() : renderPersonnes();
+  $('main').innerHTML = (S.tab === 'idees' ? renderIdees() : S.tab === 'histo' ? renderHisto() : renderPersonnes())
+    + `<div class="appver">IDKDO · version ${APP_VERSION} · <a href="#" onclick="forceUpdate();return false">🔄 Mettre à jour l'appli</a></div>`;
 }
 
 /* ---------- 💡 Idées (accueil) ---------- */
@@ -735,6 +750,7 @@ async function refresh() {
 }
 
 (function boot() {
+  if (location.search.includes('u=')) history.replaceState(null, '', location.pathname);
   const cached = store.get(CACHE);
   if (cached) { try { setData(JSON.parse(cached)); } catch (e) {} }
   if (!store.get(CFG_URL) || !store.get(CFG_KEY) || location.search.includes('config')) return showSetup();
