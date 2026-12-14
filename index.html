@@ -2,87 +2,741 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IDKDO</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <meta name="theme-color" content="#1f4d3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="IDKDO">
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #1f4d3a; color: #fff; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px; }
-  .box { width: 100%; max-width: 420px; text-align: center; }
-  img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
-  h1 { font-size: 28px; letter-spacing: .05em; margin: 16px 0 6px; }
-  p { opacity: .8; font-size: 15px; line-height: 1.4; margin: 0 0 18px; }
-  input { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; }
-  button { width: 100%; margin-top: 10px; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 700;
-           background: #c0392b; color: #fff; cursor: pointer; }
-  .err { color: #ffd2cc; font-size: 14px; min-height: 20px; margin-top: 8px; }
-  .small { font-size: 13px; opacity: .7; margin-top: 18px; }
-  .small a { color: #fff; }
-  #setup { display: none; }
+  :root {
+    --vert: #1f4d3a; --vert-2: #2f6b52; --vert-clair: #e7f0eb;
+    --rouge: #c0392b; --rouge-clair: #fdecea; --or: #c58b2a; --or-clair: #fdf3e1;
+    --fond: #f5f3ee; --carte: #ffffff; --texte: #23201d; --doux: #8a837b; --bord: #ebe6de;
+    --rayon: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); }
+
+  /* ---- En-tête + recherche ---- */
+  header { position: sticky; top: 0; z-index: 10; background: var(--vert); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .addbtn { flex: 0 0 auto; border: none; background: var(--rouge); color: #fff; font-size: 15px; font-weight: 700; padding: 10px 14px; border-radius: 12px; cursor: pointer; box-shadow: 0 3px 10px rgba(0,0,0,.25); }
+  .addbtn b { font-size: 20px; line-height: 0; margin-right: 4px; vertical-align: -2px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 38px; height: 38px; flex: 0 0 auto; border-radius: 10px; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .04em; }
+  h1 small { display: block; font-size: 12px; font-weight: 500; opacity: .7; margin-top: 2px; }
+  .searchbox { position: relative; }
+  .searchbox input { width: 100%; padding: 12px 40px 12px 40px; border-radius: 12px; border: none; font-size: 16px; outline: none; background: #fff; color: var(--texte); }
+  .searchbox .ico { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); opacity: .45; }
+  .searchbox .clr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: none; background: #eee; border-radius: 50%; width: 26px; height: 26px; font-size: 14px; cursor: pointer; display: none; }
+
+  main { padding: 14px 14px 100px; max-width: 760px; margin: 0 auto; }
+
+  /* ---- Onglets en haut ---- */
+  .tabbar { display: flex; margin: 12px -16px -14px; }
+  .tabbar button { flex: 1; border: none; background: none; padding: 10px 0 12px; font-size: 15px; color: rgba(255,255,255,.7); cursor: pointer; font-weight: 600; border-bottom: 3px solid transparent; }
+  .tabbar button span { margin-right: 5px; }
+  .tabbar button.on { color: #fff; border-bottom-color: #fff; }
+
+  /* ---- Éléments communs ---- */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0 12px; }
+  .chip { flex: 0 0 auto; border: 1px solid var(--bord); background: var(--carte); border-radius: 999px; padding: 7px 13px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .chip.on { background: var(--vert); color: #fff; border-color: var(--vert); }
+  .chip .n { opacity: .6; margin-left: 4px; font-size: 12px; }
+  .section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 4px 8px; }
+  .section-title h2 { margin: 0; font-size: 17px; }
+  .section-title .count { font-size: 13px; color: var(--doux); }
+  .empty { text-align: center; color: var(--doux); padding: 50px 10px; }
+  .loading { text-align: center; padding: 70px; color: var(--doux); }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .b-Offert { background: var(--vert-clair); color: var(--vert); }
+  .b-Idée { background: var(--or-clair); color: var(--or); }
+  .b-Acheté { background: #e8eefc; color: #2f55b5; }
+  .b-Retourné, .b-Archivée { background: #eee; color: #888; }
+  .b-À_offrir { background: var(--rouge-clair); color: var(--rouge); }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .links .link { margin-top: 0; }
+  .link { display: inline-block; font-size: 13px; text-decoration: none; color: #1a5fb4; background: #eef4fc; padding: 4px 9px; border-radius: 8px; margin-top: 6px; }
+  .joint { font-size: 11px; font-weight: 700; color: var(--vert-2); background: var(--vert-clair); padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
+
+  /* ---- Idées ---- */
+  .idea-group { background: var(--carte); border-radius: var(--rayon); border: 1px solid var(--bord); margin-bottom: 12px; overflow: hidden; }
+  .idea-group-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font-weight: 700; font-size: 16px; border-bottom: 1px solid var(--bord); background: #fcfbf9; }
+  .idea-group-head .add { border: none; background: var(--vert-clair); color: var(--vert); border-radius: 8px; padding: 5px 10px; font-weight: 700; cursor: pointer; }
+  .fold .idea-group-head { cursor: pointer; user-select: none; }
+  .fold .chev { display: inline-block; color: var(--doux); margin-right: 4px; transition: transform .2s; }
+  .fold.open .chev { transform: rotate(90deg); }
+  .fold .fold-body { display: none; }
+  .fold.open .fold-body { display: block; }
+  .fold:not(.open) .idea-group-head { border-bottom: none; }
+  .idea { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-bottom: 1px solid var(--bord); cursor: pointer; }
+  .idea:last-child { border-bottom: none; }
+  .idea .txt { flex: 1; min-width: 0; }
+  .idea .t { font-size: 15px; word-break: break-word; }
+  .idea .m { font-size: 12px; color: var(--doux); margin-top: 2px; }
+  .idea.done .t { color: var(--doux); text-decoration: line-through; }
+  .give { flex: 0 0 auto; border: 1px solid var(--vert); color: var(--vert); background: #fff; border-radius: 8px; padding: 5px 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+  /* ---- Idées : 2 colonnes, "Autres" fixé à droite ---- */
+  main.wide { max-width: 1180px; }
+  .ideas-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+  .others { position: sticky; top: calc(var(--hh, 170px) + 12px); }
+  .others .idea-group { margin-bottom: 0; }
+  .others-body { max-height: calc(100vh - var(--hh, 170px) - 90px); overflow-y: auto; }
+  .otoggle { display: none; margin-left: 6px; color: var(--doux); }
+  @media (max-width: 899px) {
+    .ideas-layout { grid-template-columns: 1fr; }
+    .others { position: static; order: -1; }
+    .others-body { display: none; max-height: none; }
+    .others.open .others-body { display: block; }
+    .otoggle { display: inline; }
+    .others .idea-group-head { cursor: pointer; }
+    .others .idea-group { margin-bottom: 12px; }
+  }
+  /* ---- Historique par événement ---- */
+  .event { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); margin-bottom: 12px; overflow: hidden; }
+  .event-head { display: flex; align-items: center; gap: 12px; padding: 13px 14px; cursor: pointer; }
+  .event-ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; background: var(--rouge-clair); flex: 0 0 auto; }
+  .event-ico.sn { background: var(--or-clair); }
+  .event-ico.an { background: #eef4fc; }
+  .event-head .ttl { flex: 1; }
+  .event-head .ttl b { display: block; font-size: 16px; }
+  .event-head .ttl small { color: var(--doux); font-size: 13px; }
+  .chev { color: var(--doux); transition: transform .2s; }
+  .event.open .chev { transform: rotate(90deg); }
+  .event-body { display: none; border-top: 1px solid var(--bord); }
+  .event.open .event-body { display: block; }
+  .recip { display: flex; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--bord); }
+  .recip-name { flex: 0 0 34%; font-weight: 700; font-size: 14px; color: var(--vert); word-break: break-word; }
+  .recip-name .joint { display: inline-block; margin: 3px 0 0; }
+  .recip-gifts { flex: 1; min-width: 0; }
+  .gift { padding: 3px 0 6px; cursor: pointer; }
+  .gift + .gift { border-top: 1px dashed var(--bord); padding-top: 7px; }
+  .gift .row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .gift .t { font-size: 15px; word-break: break-word; }
+  .gift .m { font-size: 12px; color: var(--doux); margin-top: 2px; }
+  .event-add { display: block; width: 100%; border: none; background: #fcfbf9; color: var(--vert); padding: 12px; font-weight: 700; font-size: 14px; cursor: pointer; }
+
+  /* ---- Personnes ---- */
+  .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .pcard { position: relative; background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px; cursor: pointer; }
+  .pdel { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; border: none; background: #f1eee9; color: var(--doux); font-size: 13px; cursor: pointer; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--vert); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+  .pcard b { display: block; font-size: 15px; }
+  .pcard small { color: var(--doux); font-size: 12px; }
+  .back { background: none; border: none; color: var(--vert); font-size: 15px; padding: 2px 0 10px; cursor: pointer; font-weight: 700; }
+  .phead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .phead .avatar { width: 52px; height: 52px; font-size: 20px; margin: 0; }
+  .phead h2 { margin: 0; font-size: 22px; }
+  .phead small { color: var(--doux); }
+  .tl { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 4px 14px; margin-bottom: 12px; }
+  .tl .gift { padding: 10px 0; }
+  .tl .gift + .gift { border-top: 1px solid var(--bord); }
+  .tl .ev { font-size: 12px; color: var(--doux); font-weight: 600; }
+
+  /* ---- Bouton + ---- */
+
+  /* ---- Formulaires ---- */
+  .overlay { position: fixed; inset: 0; background: rgba(20,20,20,.45); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .overlay.on { display: flex; }
+  .sheet { background: #fff; width: 100%; max-width: 560px; border-radius: 20px 20px 0 0; padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow: auto; }
+  .sheet h4 { margin: 0 0 6px; font-size: 19px; }
+  .sheet label { display: block; font-size: 13px; color: var(--doux); margin: 12px 0 5px; font-weight: 600; }
+  .sheet input, .sheet select, .sheet textarea { width: 100%; padding: 11px; border: 1px solid var(--bord); border-radius: 10px; font-size: 16px; background: #fff; font-family: inherit; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; padding: 2px; }
+  .picker .chip { padding: 6px 11px; font-size: 14px; }
+  .picker-new { display: flex; gap: 6px; margin-top: 8px; }
+  .picker-new input { flex: 1; }
+  .picker-new button { border: none; background: var(--vert-clair); color: var(--vert); border-radius: 10px; padding: 0 14px; font-weight: 700; cursor: pointer; }
+  .linkrow { display: flex; gap: 6px; margin-bottom: 6px; }
+  .linkrow button { flex: 0 0 42px; border: none; background: #efece7; border-radius: 10px; cursor: pointer; }
+  .addlink { border: 1px dashed var(--vert); background: #fff; color: var(--vert); border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; width: 100%; }
+  .seg { display: flex; gap: 6px; }
+  .seg label { flex: 1; margin: 0; }
+  .seg input { display: none; }
+  .seg span { display: block; text-align: center; padding: 10px 6px; border: 1px solid var(--bord); border-radius: 10px; font-size: 14px; color: var(--texte); cursor: pointer; font-weight: 600; }
+  .seg input:checked + span { background: var(--vert); color: #fff; border-color: var(--vert); }
+  .hint { font-size: 12px; color: var(--doux); margin-top: 5px; }
+  .btns { display: flex; gap: 8px; margin-top: 18px; }
+  .btns button { flex: 1; padding: 13px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .primary { background: var(--vert); color: #fff; }
+  .secondary { background: #efece7; color: var(--texte); }
+  .danger { flex: 0 0 52px !important; background: var(--rouge-clair); color: var(--rouge); }
+  .toast { position: fixed; left: 50%; bottom: 95px; transform: translateX(-50%); background: #2b2b2b; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
+  .toast.on { opacity: 1; }
+  .sync { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9fd3b5; margin-left: 6px; vertical-align: 1px; opacity: 0; transition: opacity .3s; }
+  .sync.on { opacity: 1; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
+  #setup { position: fixed; inset: 0; z-index: 40; background: var(--vert); color: #fff; display: none; align-items: center; justify-content: center; padding: 24px; }
+  #setup.on { display: flex; }
+  #setup .box { width: 100%; max-width: 420px; text-align: center; }
+  #setup img { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+  #setup h2 { font-size: 26px; letter-spacing: .05em; margin: 14px 0 6px; }
+  #setup p { opacity: .85; font-size: 15px; line-height: 1.4; margin: 0 0 14px; }
+  #setup label { display: block; text-align: left; font-size: 13px; opacity: .85; margin: 12px 0 5px; font-weight: 600; }
+  #setup input { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 16px; }
+  #setup button { width: 100%; margin-top: 16px; padding: 13px; border-radius: 12px; border: none; font-size: 16px; font-weight: 700; background: var(--rouge); color: #fff; cursor: pointer; }
+  #setup .err { color: #ffd2cc; font-size: 14px; min-height: 20px; margin-top: 10px; }
 </style>
 </head>
 <body>
-<div class="box">
-  <img src="logo.png" alt="IDKDO">
-  <h1>IDKDO</h1>
-  <div id="go"><p>Ouverture…</p></div>
-  <div id="setup">
-    <p>Colle le lien de ton appli<br>(celui qui finit par <b>/exec</b>).</p>
-    <input id="url" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
-    <button id="save">Enregistrer</button>
-    <div class="err" id="err"></div>
-    <div class="small">Le lien reste uniquement sur ce téléphone.</div>
+<header>
+  <div class="top"><button class="addbtn" id="fab" title="Ajouter"><b>+</b>Ajouter</button><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="logo">
+  <rect width="64" height="64" rx="14" fill="#1f4d3a"/>
+  <path d="M32 21c-3-6-11-8-12.5-3.5C18 22 26 22.5 32 21zm0 0c3-6 11-8 12.5-3.5C46 22 38 22.5 32 21z" fill="none" stroke="#e8554a" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="14" y="22" width="36" height="9" rx="2.5" fill="#ffffff"/>
+  <rect x="17" y="31" width="30" height="20" rx="2.5" fill="#ffffff"/>
+  <rect x="29" y="22" width="6" height="29" fill="#e8554a"/>
+  <rect x="17" y="31" width="30" height="2.5" fill="#1f4d3a" opacity=".15"/>
+</svg><h1>IDKDO<span class="sync" id="sync" title="Synchronisation…"></span><small id="sub">&nbsp;</small></h1></div></div>
+  <div class="searchbox">
+    <span class="ico">🔍</span>
+    <input id="q" type="search" placeholder="Rechercher une personne, une idée, un cadeau…" autocomplete="off">
+    <button class="clr" id="clr">✕</button>
   </div>
-</div>
+  <nav class="tabbar">
+  <button data-tab="idees" class="on"><span>💡</span>Idées</button>
+  <button data-tab="histo"><span>🎁</span>Événements</button>
+  <button data-tab="pers"><span>👥</span>Personnes</button>
+</nav>
+</header>
+
+<main id="main"><div class="loading">Chargement…</div></main>
+
+
+<div class="overlay" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<div id="setup"><div class="box">
+  <img src="logo.png" alt="IDKDO">
+  <h2>IDKDO</h2>
+  <p>Relie l'appli à ton Google Sheet.<br>Ces infos restent uniquement sur cet appareil.</p>
+  <label>Lien du script (finit par /exec)</label>
+  <input id="cfgUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+  <label>Clé secrète</label>
+  <input id="cfgKey" type="text" placeholder="La clé indiquée dans Code.gs" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="cfgSave">Connecter</button>
+  <div class="err" id="cfgErr"></div>
+</div></div>
+
 <script>
-  // Le lien de l'appli est stocké seulement dans ce navigateur, jamais dans le dépôt.
-  const KEY = 'idkdo-url';
-  const params = new URLSearchParams(location.search);
-  let saved = null;
-  try { saved = localStorage.getItem(KEY); } catch (e) {}
+/* ================= État & utilitaires ================= */
+const OCCASIONS = ['Noël', 'Saint-Nicolas', 'Anniversaire', 'Autre'];   // ordre d'affichage dans une même année
+const STATUTS_C = ['Idée', 'Acheté', 'Offert', 'Retourné'];
+const STATUTS_I = ['À offrir', 'Offert', 'Archivée'];
+const S = { data: null, tab: 'idees', q: '', ideaPerson: 'all', othersOpen: false, person: null, open: {}, ideaOpen: {} };
 
-  function showSetup() {
-    document.getElementById('go').style.display = 'none';
-    document.getElementById('setup').style.display = 'block';
-    if (saved) document.getElementById('url').value = saved;
+const $ = id => document.getElementById(id);
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const js = s => esc(s).replace(/\\/g, '\\\\').replace(/&#39;/g, "\\'");
+const domain = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'lien'; } };
+const people = name => String(name || '').split('/').map(s => s.trim()).filter(Boolean);
+const joinPeople = arr => arr.join(' / ');
+const isJoint = name => people(name).length > 1;
+const bcls = s => 'b-' + String(s || '').replace(/\s+/g, '_');
+const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const URL_RE = /https?:\/\/[^\s]+/g;
+/** Tous les liens d'une saisie : colonne Lien (un par ligne) + ceux restés dans les notes. */
+const linksOf = it => [...new Set([...String(it['Lien'] || '').match(URL_RE) || [], ...String(it['Notes'] || '').match(URL_RE) || []])];
+const notesOf = it => String(it['Notes'] || '').replace(URL_RE, '').replace(/\s+/g, ' ').trim();
+const linksHtml = it => { const l = linksOf(it); return l.length ? `<div class="links">${l.map(u => `<a class="link" href="${esc(u)}" target="_blank" onclick="event.stopPropagation()">🔗 ${esc(domain(u))}</a>`).join('')}</div>` : ''; };
+const isHidden = p => (S.data.hidden || []).includes(String(p).toLowerCase());
+const thisYear = new Date().getFullYear();
+const NAMED = ['Anniversaire', 'Autre'];   // événements qui peuvent porter un nom
+const evLabel = g => NAMED.includes(g['Occasion'] || 'Autre') ? String(g['Événement'] || '').trim() : '';
+const evKey = g => `${g['Année']}|${g['Occasion'] || 'Autre'}|${evLabel(g)}`;
+const evTitle = (occ, label, year) => [occ, label, year].filter(Boolean).join(' ');
+const evIcon = o => o === 'Noël' ? ['🎄', ''] : o === 'Saint-Nicolas' ? ['🎅', 'sn'] : o === 'Anniversaire' ? ['🎂', 'an'] : ['🎁', 'an'];
+
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); }
+/* ---------- Connexion au Google Sheet (API Apps Script) ---------- */
+const CFG_URL = 'idkdo-url', CFG_KEY = 'idkdo-key', CACHE = 'idkdo-data';
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+let pending = 0;
+function syncDot() { $('sync').classList.toggle('on', pending > 0); }
+
+async function rawCall(url, key, fn, args) {
+  // text/plain évite la requête de vérification CORS, refusée par Apps Script
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                               body: JSON.stringify({ key, action: fn, args }) });
+  const res = await r.json();
+  if (!res.ok) throw new Error(res.error || 'Erreur serveur');
+  return res.data;
+}
+async function call(fn, ...args) {
+  pending++; syncDot();
+  try { return await rawCall(store.get(CFG_URL), store.get(CFG_KEY), fn, args); }
+  catch (e) {
+    toast(navigator.onLine === false ? 'Pas de connexion' : 'Erreur : ' + e.message);
+    if (/Clé invalide/.test(e.message)) showSetup();
+    throw e;
   }
+  finally { pending--; syncDot(); }
+}
+function saveCache() { if (S.data) store.set(CACHE, JSON.stringify(S.data)); }
+// ancien statut "Prévu" affiché comme "Idée" (remplacé dans le Sheet au prochain enregistrement)
+const fixItem = it => { if (it && it['Statut'] === 'Prévu') it['Statut'] = 'Idée'; return it; };
+function setData(d) { d.cadeaux.forEach(fixItem); S.data = d; saveCache(); render(); }
+/** Rechargement complet : seulement en cas d'erreur, pour resynchroniser avec le Sheet. */
+async function load() { setData(await call('getData')); }
+/** Met à jour (ou ajoute) un élément dans les données locales, sans recharger. */
+function upsert(type, item) {
+  fixItem(item);
+  const arr = S.data[type], i = arr.findIndex(x => x.ID === item.ID);
+  if (i >= 0) arr[i] = { ...arr[i], ...item }; else arr.push(item);
+  saveCache();
+}
+/** Envoie au serveur en arrière-plan ; si ça échoue, on recharge depuis le Sheet. */
+function background(fn, ...args) { call(fn, ...args).catch(() => load()); }
 
-  // Lancé depuis le raccourci de l'écran d'accueil ?
-  const fromShortcut = window.matchMedia('(display-mode: standalone)').matches
-    || window.matchMedia('(display-mode: fullscreen)').matches
-    || window.matchMedia('(display-mode: minimal-ui)').matches
-    || window.navigator.standalone === true;
+function match(item, fields) {
+  if (!S.q) return true;
+  const hay = norm(fields.map(f => item[f]).join(' '));
+  return norm(S.q).split(/\s+/).every(w => hay.includes(w));
+}
 
-  if (saved && fromShortcut && !params.has('config')) {
-    // Depuis le raccourci : ouverture directe de l'appli
-    location.replace(saved);
-  } else if (saved && !params.has('config')) {
-    // Dans le navigateur : on reste sur cette page pour pouvoir l'ajouter à l'écran d'accueil
-    document.getElementById('go').innerHTML =
-      '<p>Lien enregistré ✓<br><br>Pour créer le raccourci avec le logo, fais maintenant<br><b>Menu ⋮ → Ajouter à l\'écran d\'accueil</b><br>(ou « Installer l\'application ») depuis cette page.</p>' +
-      '<button id="open">Ouvrir IDKDO</button>' +
-      '<div class="small"><a href="?config">Modifier le lien</a></div>';
-    document.getElementById('open').onclick = () => location.href = saved;
-  } else {
-    showSetup();
-  }
+/** Toutes les personnes individuelles connues (les groupes "A / B" sont éclatés). */
+function allPeople() {
+  const m = {};
+  [...S.data.cadeaux, ...S.data.idees].forEach(x => people(x['Personne']).forEach(p => { m[p.toLowerCase()] ||= p; }));
+  return Object.values(m).filter(p => !isHidden(p)).sort((a, b) => a.localeCompare(b, 'fr'));
+}
 
-  document.getElementById('save').onclick = () => {
-    const v = document.getElementById('url').value.trim();
-    if (!/^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/.test(v)) {
-      document.getElementById('err').textContent = "Ce lien ne ressemble pas à un lien d'appli Apps Script (…/exec).";
-      return;
+/* ================= Rendu ================= */
+function render() {
+  if (!S.data) return;
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('clr').style.display = S.q ? 'block' : 'none';
+  const todo = S.data.idees.filter(i => i['Statut'] === 'À offrir').length;
+  $('sub').textContent = `${todo} idées en attente · ${S.data.cadeaux.length} cadeaux dans l'historique`;
+  $('main').classList.toggle('wide', S.tab === 'idees');
+  document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+  $('main').innerHTML = S.tab === 'idees' ? renderIdees() : S.tab === 'histo' ? renderHisto() : renderPersonnes();
+}
+
+/* ---------- 💡 Idées (accueil) ---------- */
+const OTHERS = 'Autres';
+function renderIdees() {
+  const pool = S.data.idees.filter(i => i['Statut'] === 'À offrir');
+  const main = pool.filter(i => i['Personne'] !== OTHERS);
+  const others = pool.filter(i => i['Personne'] === OTHERS && match(i, ['Idée', 'Notes', 'Lien']));
+  const counts = {};
+  main.forEach(i => counts[i['Personne']] = (counts[i['Personne']] || 0) + 1);
+  const persons = Object.keys(counts).sort((a, b) => a === 'Moi' ? -1 : b === 'Moi' ? 1 : a.localeCompare(b, 'fr'));
+
+  // ---- colonne de gauche : fonctionnement habituel (sans "Autres") ----
+  const list = main.filter(i => (S.ideaPerson === 'all' || i['Personne'] === S.ideaPerson) && match(i, ['Personne', 'Idée', 'Notes', 'Lien']));
+  let left = `<div class="chips">
+    <span class="chip ${S.ideaPerson === 'all' ? 'on' : ''}" onclick="setF('ideaPerson','all')">Tous<span class="n">${main.length}</span></span>
+    ${persons.map(p => `<span class="chip ${S.ideaPerson === p ? 'on' : ''}" onclick="setF('ideaPerson','${js(p)}')">${esc(p)}<span class="n">${counts[p]}</span></span>`).join('')}
+  </div>`;
+  if (!list.length) left += `<div class="empty">Aucune idée trouvée.</div>`;
+  const groups = [...new Set(list.map(i => i['Personne']))].sort((a, b) => a === 'Moi' ? -1 : b === 'Moi' ? 1 : a.localeCompare(b, 'fr'));
+  groups.forEach((p, idx) => {
+    const items = list.filter(i => i['Personne'] === p);
+    // ouvert si recherche ou personne filtrée ; sinon choix mémorisé, et par défaut seul le 1er groupe est ouvert
+    const open = S.q || S.ideaPerson !== 'all' ? true : (p in S.ideaOpen ? S.ideaOpen[p] : idx === 0);
+    left += `<div class="idea-group fold ${open ? 'open' : ''}">
+      <div class="idea-group-head" onclick="toggleIdeas('${js(p)}', ${!open})"><span><span class="chev">›</span> ${esc(p)}${isJoint(p) ? '<span class="joint">commun</span>' : ''} <span style="color:var(--doux);font-weight:500;font-size:13px">· ${items.length}</span></span>
+        <button class="add" onclick="event.stopPropagation();openForm('idees',{'Personne':'${js(p)}'})">+ idée</button></div>
+      <div class="fold-body">${items.map(ideaRow).join('')}</div>
+    </div>`;
+  });
+
+  // ---- colonne de droite : idées "Autres", toujours visibles ----
+  const right = `<aside class="others ${S.othersOpen ? 'open' : ''}"><div class="idea-group">
+    <div class="idea-group-head" onclick="if(window.innerWidth<900)setF('othersOpen',${!S.othersOpen})">
+      <span>✨ Autres <span style="color:var(--doux);font-weight:500;font-size:13px">· ${others.length}</span><span class="otoggle">${S.othersOpen ? '▾' : '▸'}</span></span>
+      <button class="add" onclick="event.stopPropagation();openForm('idees',{'Personne':'${OTHERS}'})">+ idée</button></div>
+    <div class="others-body">${others.length ? others.map(ideaRow).join('') : '<div class="empty" style="padding:20px">Aucune idée.</div>'}</div>
+  </div></aside>`;
+
+  return `<div class="ideas-layout"><div class="ideas-main">${left}</div>${right}</div>`;
+}
+
+function ideaRow(i) {
+  const done = i['Statut'] !== 'À offrir';
+  return `<div class="idea ${done ? 'done' : ''}" onclick="editItem('idees','${i.ID}')">
+    <div class="txt">
+      <div class="t">${esc(i['Idée'])}</div>
+      ${i['Prix'] || notesOf(i) || done ? `<div class="m">${[done ? i['Statut'] : '', i['Prix'] ? i['Prix'] + ' €' : '', notesOf(i)].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+      ${linksHtml(i)}
+    </div>
+    ${done ? '' : `<button class="give" onclick="event.stopPropagation();giveIdea('${i.ID}')">🎁 Offrir</button>`}
+  </div>`;
+}
+
+/* ---------- 🎁 Événements ---------- */
+function events() {
+  const map = {};
+  S.data.cadeaux.forEach(g => (map[evKey(g)] ||= { year: Number(g['Année']), occ: g['Occasion'] || 'Autre', label: evLabel(g), gifts: [] }).gifts.push(g));
+  return Object.values(map).sort((a, b) => b.year - a.year || OCCASIONS.indexOf(a.occ) - OCCASIONS.indexOf(b.occ) || a.label.localeCompare(b.label, 'fr'));
+}
+
+function renderHisto() {
+  const evs = events();
+  if (!evs.length) return `<div class="empty">Aucun cadeau pour l'instant.</div>`;
+  let h = '', shown = 0;
+  evs.forEach((ev, idx) => {
+    const key = `${ev.year}|${ev.occ}|${ev.label}`;
+    const gifts = ev.gifts.filter(g => match(g, ['Personne', 'Cadeau', 'Notes', 'Lien', 'Année', 'Occasion', 'Événement']));
+    if (S.q && !gifts.length) return;
+    shown++;
+    const open = S.q ? true : (key in S.open ? S.open[key] : idx === 0);
+    // regroupe par destinataire (un cadeau commun "A / B" forme sa propre ligne)
+    const byRecip = {};
+    gifts.forEach(g => (byRecip[g['Personne'] || '—'] ||= []).push(g));
+    const recips = Object.keys(byRecip).sort((a, b) => (isJoint(a) - isJoint(b)) || a.localeCompare(b, 'fr'));
+    const nbPers = new Set(gifts.flatMap(g => people(g['Personne']))).size;
+    const planned = gifts.filter(g => g['Statut'] === 'Idée').length;
+    const bought = gifts.filter(g => g['Statut'] === 'Acheté').length;
+    const [ico, cls] = evIcon(ev.occ);
+    h += `<div class="event ${open ? 'open' : ''}">
+      <div class="event-head" onclick="toggleEv('${js(key)}', ${!open})">
+        <div class="event-ico ${cls}">${ico}</div>
+        <div class="ttl"><b>${esc(evTitle(ev.occ, ev.label, ev.year))}</b>
+          <small>${gifts.length} cadeau${gifts.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${planned ? ` · <span style="color:var(--or)">${planned} idée${planned > 1 ? 's' : ''}</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
+        <span class="chev">›</span>
+      </div>
+      <div class="event-body">
+        ${recips.map(r => `<div class="recip">
+          <div class="recip-name">${esc(r)}${isJoint(r) ? '<br><span class="joint">👥 commun</span>' : ''}</div>
+          <div class="recip-gifts">${byRecip[r].map(g => giftLine(g)).join('')}</div>
+        </div>`).join('')}
+        <button class="event-add" onclick="openForm('cadeaux',{'Année':${ev.year},'Occasion':'${js(ev.occ)}','Événement':'${js(ev.label)}'})">+ Ajouter un cadeau à cet événement</button>
+      </div>
+    </div>`;
+  });
+  return shown ? h : `<div class="empty">Aucun cadeau trouvé.</div>`;
+}
+
+function giftLine(g, extra = '') {
+  return `<div class="gift" onclick="editItem('cadeaux','${g.ID}')">
+    ${extra}
+    <div class="row"><div class="t">${esc(g['Cadeau'])}</div>${g['Statut'] !== 'Offert' ? `<span class="badge ${bcls(g['Statut'])}">${esc(g['Statut'])}</span>` : ''}</div>
+    ${g['Prix'] || notesOf(g) ? `<div class="m">${[g['Prix'] ? g['Prix'] + ' €' : '', notesOf(g)].filter(Boolean).map(esc).join(' · ')}</div>` : ''}
+    ${linksHtml(g)}
+  </div>`;
+}
+
+/* ---------- 👥 Personnes : cadeaux offerts et prévus uniquement ---------- */
+const givenOrPlanned = g => ['Offert', 'Idée', 'Acheté'].includes(g['Statut']);
+
+function renderPersonnes() {
+  if (S.person) return renderPerson(S.person);
+  const stats = {};
+  const touch = p => (stats[p.toLowerCase()] ||= { name: p, n: 0, last: 0 });
+  S.data.cadeaux.filter(givenOrPlanned).forEach(g => people(g['Personne']).forEach(p => {
+    const s = touch(p); s.n++; s.last = Math.max(s.last, Number(g['Année']) || 0);
+  }));
+  S.data.idees.forEach(i => people(i['Personne']).forEach(touch));
+  const all = Object.values(stats).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const list = all.filter(p => !isHidden(p.name) && (!S.q || norm(p.name).includes(norm(S.q))));
+  const hidden = all.filter(p => isHidden(p.name));
+  let h = list.length ? `<div class="people">${list.map(p => `<div class="pcard" onclick="openPerson('${js(p.name)}')">
+    <button class="pdel" title="Retirer" onclick="event.stopPropagation();hidePerson('${js(p.name)}')">✕</button>
+    <div class="avatar">${esc(initials(p.name))}</div><b>${esc(p.name)}</b>
+    <small>${p.n ? `${p.n} cadeau${p.n > 1 ? 'x' : ''} · dernier en ${p.last}` : 'aucun cadeau'}</small></div>`).join('')}</div>`
+    : `<div class="empty">Aucune personne trouvée.</div>`;
+  if (hidden.length) h += `<div class="section-title"><h2 style="font-size:14px;color:var(--doux)">Personnes retirées</h2></div>
+    <div class="chips">${hidden.map(p => `<span class="chip" onclick="unhidePerson('${js(p.name)}')">↺ ${esc(p.name)}</span>`).join('')}</div>
+    <div class="hint">Touchez un nom pour le rétablir. Leur historique est toujours conservé.</div>`;
+  return h;
+}
+
+function renderPerson(name) {
+  const k = name.toLowerCase();
+  const gifts = S.data.cadeaux
+    .filter(g => givenOrPlanned(g) && people(g['Personne']).some(p => p.toLowerCase() === k))
+    .filter(g => !S.q || match(g, ['Cadeau', 'Notes', 'Année', 'Occasion', 'Événement']) || norm(name).includes(norm(S.q)))
+    .sort((a, b) => b['Année'] - a['Année'] || OCCASIONS.indexOf(a['Occasion']) - OCCASIONS.indexOf(b['Occasion']));
+  const planned = gifts.filter(g => g['Statut'] === 'Idée' || g['Statut'] === 'Acheté');
+  const given = gifts.filter(g => g['Statut'] === 'Offert');
+  const line = g => giftLine(g, `<div class="ev">${esc(evTitle(g['Occasion'], evLabel(g), g['Année']))}${isJoint(g['Personne']) ? ` · <span class="joint">👥 avec ${esc(people(g['Personne']).filter(p => p.toLowerCase() !== k).join(', '))}</span>` : ''}</div>`);
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center"><button class="back" onclick="openPerson(null)">‹ Toutes les personnes</button>
+    <button class="back" style="color:var(--rouge)" onclick="hidePerson('${js(name)}')">Retirer</button></div>
+    <div class="phead"><div class="avatar">${esc(initials(name))}</div><div><h2>${esc(name)}</h2><small>${given.length} offert${given.length > 1 ? 's' : ''} · ${planned.length} à venir</small></div></div>`;
+  if (planned.length) h += `<div class="section-title"><h2>🗓️ À venir</h2></div><div class="tl">${planned.map(line).join('')}</div>`;
+  h += `<div class="section-title"><h2>🎁 Déjà offert</h2></div>` + (given.length ? `<div class="tl">${given.map(line).join('')}</div>` : `<div class="empty" style="padding:20px">Rien pour l'instant.</div>`);
+  return h;
+}
+
+/* ================= Actions ================= */
+async function hidePerson(name) {
+  if (!confirm(`Retirer ${name} des listes et des suggestions ?\n\nSon historique de cadeaux est conservé, et tu pourras la rétablir en bas de l'onglet Personnes.`)) return;
+  S.data.hidden = [...(S.data.hidden || []), name.toLowerCase()]; saveCache();
+  S.person = null; render(); toast(name + ' retiré(e)');
+  background('setHidden', S.data.hidden);
+}
+async function unhidePerson(name) {
+  S.data.hidden = (S.data.hidden || []).filter(h => h !== name.toLowerCase()); saveCache();
+  render(); toast(name + ' rétabli(e)');
+  background('setHidden', S.data.hidden);
+}
+function setF(k, v) { S[k] = v; render(); }
+function toggleIdeas(p, v) { S.ideaOpen[p] = v; render(); }
+function toggleEv(key, v) { S.open[key] = v; render(); }
+function openPerson(n) { S.person = n; render(); window.scrollTo(0, 0); }
+function closeForm() { $('ov').classList.remove('on'); }
+function editItem(type, id) { openForm(type, S.data[type].find(x => x.ID === id)); }
+
+/* Sélecteur de personnes (plusieurs = cadeau commun) */
+let picked = [];
+function pickerHtml() {
+  const all = [...new Set([...allPeople(), ...picked])].sort((a, b) => a.localeCompare(b, 'fr'));
+  return `<div class="picker" id="pk">${all.map(p => `<span class="chip ${picked.includes(p) ? 'on' : ''}" onclick="togglePick('${js(p)}')">${esc(p)}</span>`).join('')}</div>
+    <div class="picker-new"><input id="newp" placeholder="Nouvelle personne…"><button type="button" onclick="addPick()">Ajouter</button></div>
+    <div class="hint" id="pkhint">${pickHint()}</div>`;
+}
+function pickHint() { return picked.length > 1 ? `👥 Cadeau commun : ${esc(joinPeople(picked))}` : picked.length ? `Pour : ${esc(picked[0])}` : 'Sélectionne une ou plusieurs personnes (plusieurs = cadeau commun).'; }
+function togglePick(p) {
+  picked = picked.includes(p) ? picked.filter(x => x !== p) : [...picked, p];
+  document.querySelectorAll('#pk .chip').forEach(c => c.classList.toggle('on', picked.includes(c.textContent)));
+  $('pkhint').innerHTML = pickHint();
+}
+function addPick() {
+  const v = $('newp').value.trim(); if (!v) return;
+  if (!picked.includes(v)) picked.push(v);
+  $('newp').value = ''; $('pickwrap').innerHTML = pickerHtml();
+}
+
+/** Nom affiché de l'événement (ex. "Lisa" → "Anniversaire Lisa 2026"), visible seulement pour Anniversaire / Autre. */
+function evNameField(name, occ, value) {
+  return `<div class="evname" style="${NAMED.includes(occ) ? '' : 'display:none'}">${field('Nom dans le titre (ex. Lisa, Mariage Julie…)', name, value)}</div>`;
+}
+function bindEvName() {
+  const sel = document.querySelector('#f select[name="Occasion"], #f select[name="occ"]');
+  const box = document.querySelector('#f .evname');
+  if (sel && box) sel.onchange = () => { box.style.display = NAMED.includes(sel.value) ? '' : 'none'; };
+}
+
+function field(label, name, value, type = 'text', options) {
+  if (options) return `<div><label>${label}</label><select name="${name}">${options.map(o => `<option ${o == value ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
+  if (type === 'textarea') return `<div><label>${label}</label><textarea name="${name}" rows="2">${esc(value)}</textarea></div>`;
+  return `<div><label>${label}</label><input name="${name}" type="${type}" value="${esc(value)}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''}></div>`;
+}
+
+function linkInput(v = '') {
+  return `<div class="linkrow"><input name="Lien" type="url" inputmode="url" placeholder="https://…" value="${esc(v)}"><button type="button" onclick="this.parentNode.remove()">✕</button></div>`;
+}
+function linksField(item) {
+  const l = linksOf(item);
+  return `<div><label>Liens</label><div id="links">${(l.length ? l : ['']).map(linkInput).join('')}</div>
+    <button type="button" class="addlink" onclick="document.getElementById('links').insertAdjacentHTML('beforeend', linkInput())">+ Ajouter un lien</button></div>`;
+}
+
+function openForm(type, item) {
+  item = item || {};
+  const isNew = !item.ID;
+  picked = people(item['Personne']);
+  const body = type === 'cadeaux'
+    ? field('Cadeau', 'Cadeau', item['Cadeau'])
+      + `<div class="grid2">${field('Événement', 'Occasion', item['Occasion'] || 'Noël', '', OCCASIONS)}${field('Année', 'Année', item['Année'] || thisYear, 'number')}</div>`
+      + evNameField('Événement', item['Occasion'] || 'Noël', item['Événement'])
+      + `<div class="grid2">${field('Statut', 'Statut', item['Statut'] || 'Idée', '', STATUTS_C)}${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>`
+      + linksField(item) + field('Notes', 'Notes', notesOf(item), 'textarea')
+    : field('Idée', 'Idée', item['Idée'])
+      + `<div class="grid2">${field('Statut', 'Statut', item['Statut'] || 'À offrir', '', STATUTS_I)}${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>`
+      + linksField(item) + field('Notes', 'Notes', notesOf(item), 'textarea');
+  $('sheet').innerHTML = `<h4>${isNew ? 'Nouveau' : 'Modifier'} ${type === 'cadeaux' ? 'cadeau' : 'idée'}</h4>
+    <form id="f"><label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>${body}
+    <div class="btns">${isNew ? '' : `<button type="button" class="danger" onclick="del('${type}','${item.ID}')">🗑</button>`}
+      <button type="button" class="secondary" onclick="closeForm()">Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button></div></form>`;
+  $('ov').classList.add('on'); bindEvName();
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const obj = Object.fromEntries(fd.entries());
+    obj['Lien'] = fd.getAll('Lien').map(u => u.trim()).filter(Boolean).join('\n');
+    if (!picked.length) return toast('Choisis au moins une personne');
+    if (!(obj['Cadeau'] || obj['Idée'])) return toast('Indique le cadeau ou l\'idée');
+    obj['Personne'] = joinPeople(picked);
+    if (obj['Année']) obj['Année'] = Number(obj['Année']);
+    obj.ID = item.ID || '';
+    if (type === 'cadeaux') { if (!NAMED.includes(obj['Occasion'])) obj['Événement'] = ''; S.open[evKey(obj)] = true; }
+    closeForm();
+    if (obj.ID) {
+      // modification : affichage immédiat, enregistrement en arrière-plan
+      upsert(type, obj); render(); toast('Enregistré ✓');
+      background('saveItem', type, obj);
+    } else {
+      // ajout : on attend l'ID attribué par le Sheet (un seul aller-retour)
+      toast('Enregistrement…');
+      try { upsert(type, await call('saveItem', type, obj)); render(); toast('Enregistré ✓'); } catch (err) { load(); }
     }
-    try { localStorage.setItem(KEY, v); } catch (e) {}
-    document.getElementById('err').textContent = '';
-    document.getElementById('setup').innerHTML =
-      '<p>✓ Lien enregistré.<br><br>Fais maintenant <b>Menu ⋮ → Ajouter à l\'écran d\'accueil</b><br>(ou « Installer l\'application ») depuis cette page.<br><br>Ensuite, ouvre IDKDO avec le nouveau raccourci.</p>';
   };
+}
+
+async function del(type, id) {
+  if (!confirm('Supprimer définitivement cet élément ?')) return;
+  closeForm();
+  S.data[type] = S.data[type].filter(x => x.ID !== id); saveCache(); render(); toast('Supprimé');
+  background('deleteItem', type, id);
+}
+
+function giveIdea(id) {
+  const i = S.data.idees.find(x => x.ID === id);
+  picked = i['Personne'] === OTHERS ? [] : people(i['Personne']);
+  $('sheet').innerHTML = `<h4>🎁 Offrir une idée</h4>
+    <form id="f">
+    ${field('Cadeau', 'cadeau', i['Idée'])}
+    <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
+    <div class="grid2">${field('Événement', 'occ', 'Noël', '', OCCASIONS)}${field('Année', 'annee', thisYear, 'number')}</div>
+    ${evNameField('label', 'Noël', '')}
+    <div class="grid2">${field('Statut', 'statut', 'Idée', '', STATUTS_C)}${field('Prix (€)', 'prix', i['Prix'], 'number')}</div>
+    <label>Et l'idée ?</label>
+    <div class="seg">
+      <label><input type="radio" name="keep" value="0" checked><span>Retirer de mes idées</span></label>
+      <label><input type="radio" name="keep" value="1"><span>La garder</span></label>
+    </div>
+    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">Ajouter à l'événement</button></div></form>`;
+  $('ov').classList.add('on'); bindEvName();
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target).entries());
+    if (!picked.length) return toast('Choisis au moins une personne');
+    if (!d.cadeau.trim()) return toast('Indique le cadeau');
+    const label = NAMED.includes(d.occ) ? (d.label || '').trim() : '';
+    closeForm(); toast('Enregistrement…');
+    if (d.keep !== '1') { upsert('idees', { ID: id, 'Statut': 'Offert' }); render(); }   // l'idée disparaît tout de suite
+    S.open[evKey({ 'Année': d.annee, 'Occasion': d.occ, 'Événement': label })] = true;
+    try {
+      const res = await call('ideaToGift', id, {
+        annee: d.annee, occasion: d.occ, label, statut: d.statut, prix: d.prix,
+        personne: joinPeople(picked), cadeau: d.cadeau.trim(), keepIdea: d.keep === '1',
+      });
+      upsert('cadeaux', res.gift); if (res.idea) upsert('idees', res.idea);
+      render(); toast('Ajouté à ' + evTitle(d.occ, label, d.annee) + ' ✓');
+    } catch (err) { load(); }
+  };
+}
+
+/* ---------- Bouton + : ajout rapide avec choix de la destination (idée ou événement) ---------- */
+function quickAdd() {
+  const evs = events();
+  const person = S.tab === 'idees' ? (S.ideaPerson !== 'all' ? S.ideaPerson : '') : (S.person || '');
+  picked = person && person !== OTHERS ? people(person) : [];
+  const def = S.tab === 'idees' || !evs.length ? 'idea' : `${evs[0].year}|${evs[0].occ}|${evs[0].label}`;
+  const opts = `<option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>
+    <optgroup label="Ajouter à un événement">
+      ${evs.map(ev => { const k = `${ev.year}|${ev.occ}|${ev.label}`; return `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${evIcon(ev.occ)[0]} ${esc(evTitle(ev.occ, ev.label, ev.year))}</option>`; }).join('')}
+    </optgroup>
+    <option value="new">➕ Nouvel événement…</option>`;
+  $('sheet').innerHTML = `<h4>➕ Ajouter</h4>
+    <form id="f">
+    <div><label>Où ?</label><select name="dest" id="dest">${opts}</select></div>
+    <div id="newev" style="display:none">
+      <div class="grid2">${field('Événement', 'Occasion', 'Noël', '', OCCASIONS)}${field('Année', 'Année', thisYear, 'number')}</div>
+      ${evNameField('Événement', 'Noël', '')}
+    </div>
+    ${field('Cadeau / idée', 'titre', '')}
+    <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
+    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', 'Idée', '', STATUTS_C)}</div>${field('Prix (€)', 'Prix', '', 'number')}</div>
+    ${linksField({})}${field('Notes', 'Notes', '', 'textarea')}
+    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">Enregistrer</button></div></form>`;
+  $('ov').classList.add('on'); bindEvName();
+  const sync = () => {
+    const v = $('dest').value;
+    $('newev').style.display = v === 'new' ? '' : 'none';
+    $('stbox').style.visibility = v === 'idea' ? 'hidden' : 'visible';
+  };
+  $('dest').onchange = sync; sync();
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const d = Object.fromEntries(fd.entries());
+    const lien = fd.getAll('Lien').map(u => u.trim()).filter(Boolean).join('\n');
+    if (!d.titre.trim()) return toast('Indique le cadeau ou l\'idée');
+    if (!picked.length) return toast('Choisis au moins une personne');
+    let type, obj;
+    if (d.dest === 'idea') {
+      type = 'idees';
+      obj = { ID: '', 'Personne': joinPeople(picked), 'Idée': d.titre.trim(), 'Lien': lien, 'Prix': d.Prix, 'Statut': 'À offrir', 'Notes': d.Notes };
+    } else {
+      let year, occ, label;
+      if (d.dest === 'new') { year = Number(d['Année']); occ = d.Occasion; label = NAMED.includes(occ) ? (d['Événement'] || '').trim() : ''; }
+      else { [year, occ, label] = d.dest.split('|'); year = Number(year); }
+      type = 'cadeaux';
+      obj = { ID: '', 'Personne': joinPeople(picked), 'Cadeau': d.titre.trim(), 'Année': year, 'Occasion': occ, 'Événement': label || '',
+              'Statut': d.Statut, 'Prix': d.Prix, 'Lien': lien, 'Notes': d.Notes };
+      S.open[evKey(obj)] = true;
+    }
+    closeForm(); toast('Enregistrement…');
+    try { upsert(type, await call('saveItem', type, obj)); render(); toast('Enregistré ✓'); } catch (err) { load(); }
+  };
+}
+
+/* ================= Événements ================= */
+document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; S.person = null; render(); window.scrollTo(0, 0); });
+let deb; $('q').oninput = e => { clearTimeout(deb); deb = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 150); };
+$('clr').onclick = () => { $('q').value = ''; S.q = ''; render(); };
+$('ov').onclick = e => { if (e.target.id === 'ov') closeForm(); };
+$('fab').onclick = () => quickAdd();
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'));
+/* ---------- Démarrage : affichage immédiat depuis le cache, puis mise à jour ---------- */
+function showSetup() {
+  $('cfgUrl').value = store.get(CFG_URL) || '';
+  $('cfgKey').value = store.get(CFG_KEY) || '';
+  $('cfgErr').textContent = '';
+  $('setup').classList.add('on');
+}
+$('cfgSave').onclick = async () => {
+  const url = $('cfgUrl').value.trim(), key = $('cfgKey').value.trim();
+  if (!/^https:\/\/script\.google\.com\/.+\/exec(\?.*)?$/.test(url)) return $('cfgErr').textContent = "Ce lien ne ressemble pas à un lien d'appli Apps Script (…/exec).";
+  if (!key) return $('cfgErr').textContent = 'Indique la clé secrète.';
+  $('cfgErr').textContent = 'Connexion…';
+  try {
+    const data = await rawCall(url, key, 'getData', []);
+    store.set(CFG_URL, url); store.set(CFG_KEY, key);
+    $('setup').classList.remove('on');
+    if (location.search.includes('config')) history.replaceState(null, '', location.pathname);
+    setData(data); toast('Connecté ✓');
+  } catch (e) {
+    $('cfgErr').textContent = /Clé invalide/.test(e.message) ? 'Clé incorrecte.'
+      : "Impossible de joindre le script. Vérifie le lien et que l'accès est sur « Tout le monde ».";
+  }
+};
+
+async function refresh() {
+  try { const d = await call('getData'); setData(d); } catch (e) {}
+}
+
+(function boot() {
+  const cached = store.get(CACHE);
+  if (cached) { try { setData(JSON.parse(cached)); } catch (e) {} }
+  if (!store.get(CFG_URL) || !store.get(CFG_KEY) || location.search.includes('config')) return showSetup();
+  refresh();
+})();
+// Mise à jour quand on revient sur l'appli après l'avoir quittée
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && store.get(CFG_KEY) && !pending) refresh(); });
+
+/* ---------- Bouton retour du téléphone ----------
+   On garde une étape d'historique « tampon » : le retour ferme d'abord la fenêtre ouverte,
+   puis la fiche personne, puis revient aux Idées, au lieu de quitter l'appli. */
+function armBack() { history.pushState({ guard: Date.now() }, ''); }
+window.addEventListener('popstate', () => {
+  if ($('setup').classList.contains('on')) return;
+  if ($('ov').classList.contains('on')) closeForm();
+  else if (S.person) { S.person = null; render(); }
+  else if (S.tab !== 'idees') { S.tab = 'idees'; render(); window.scrollTo(0, 0); }
+  else return;                       // déjà à l'accueil : le retour quitte l'appli normalement
+  armBack();
+});
+history.replaceState({ base: true }, '');
+armBack();
+
+/* ---------- Mode hors ligne / ouverture rapide ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
