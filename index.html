@@ -120,6 +120,11 @@
   .gift .row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
   .gift .t { font-size: 15px; word-break: break-word; }
   .gift .m { font-size: 12px; color: var(--doux); margin-top: 2px; }
+  .event-actions { display: flex; }
+  .event-actions .event-add + .event-add { border-left: 1px solid var(--bord); }
+  .newev-btn { display: block; width: 100%; margin-bottom: 12px; padding: 13px; border-radius: var(--rayon); border: 1px dashed var(--vert); background: #fff; color: var(--vert); font-size: 15px; font-weight: 700; cursor: pointer; }
+  .gift.pending .t { color: var(--doux); font-style: italic; }
+  .b-A_trouver { background: var(--rouge-clair); color: var(--rouge); }
   .event-add { display: block; width: 100%; border: none; background: #fcfbf9; color: var(--vert); padding: 12px; font-weight: 700; font-size: 14px; cursor: pointer; }
 
   /* ---- Personnes ---- */
@@ -231,6 +236,9 @@
 /* ================= État & utilitaires ================= */
 const OCCASIONS = ['Noël', 'Saint-Nicolas', 'Anniversaire', 'Autre'];   // ordre d'affichage dans une même année
 const TO_BUY = 'À acheter / commander', SHIPPING = 'En cours de livraison';
+// Personne ajoutée à un événement sans cadeau encore choisi (simple rappel)
+const PENDING = 'À trouver';
+const isPending = g => g['Statut'] === PENDING;
 const STATUTS_C = [TO_BUY, SHIPPING, 'Acheté', 'Offert'];   // statuts d'un cadeau dans un événement
 const statusOpts = cur => cur && !STATUTS_C.includes(cur) ? [...STATUTS_C, cur] : STATUTS_C;   // garde un ancien statut (ex. Retourné)
 const STATUTS_I = ['À offrir', 'Offert', 'Archivée'];
@@ -320,7 +328,7 @@ function allPeople() {
 }
 
 /* ================= Version de l'appli ================= */
-const APP_VERSION = 7;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+const APP_VERSION = 8;   // à augmenter à chaque publication (avec VERSION dans sw.js)
 /** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
 async function forceUpdate() {
   toast('Mise à jour…');
@@ -337,7 +345,7 @@ function render() {
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
   $('clr').style.display = S.q ? 'block' : 'none';
   const todo = S.data.idees.filter(i => i['Statut'] === 'À offrir').length;
-  $('sub').textContent = `${todo} idées en attente · ${S.data.cadeaux.length} cadeaux dans l'historique`;
+  $('sub').textContent = `${todo} idées en attente · ${S.data.cadeaux.filter(g => !isPending(g)).length} cadeaux dans l'historique`;
   $('main').classList.toggle('wide', S.tab === 'idees');
   document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
   $('main').innerHTML = (S.tab === 'idees' ? renderIdees() : S.tab === 'histo' ? renderHisto() : renderPersonnes())
@@ -405,8 +413,8 @@ function events() {
 
 function renderHisto() {
   const evs = events();
-  if (!evs.length) return `<div class="empty">Aucun cadeau pour l'instant.</div>`;
-  let h = '', shown = 0;
+  let h = `<button class="newev-btn" onclick="eventPeopleForm()">➕ Nouvel événement</button>`, shown = 0;
+  if (!evs.length) return h + `<div class="empty">Aucun événement pour l'instant.</div>`;
   evs.forEach((ev, idx) => {
     const key = `${ev.year}|${ev.occ}|${ev.label}`;
     const gifts = ev.gifts.filter(g => match(g, ['Personne', 'Cadeau', 'Notes', 'Lien', 'Année', 'Occasion', 'Événement']));
@@ -418,6 +426,8 @@ function renderHisto() {
     gifts.forEach(g => (byRecip[g['Personne'] || '—'] ||= []).push(g));
     const recips = Object.keys(byRecip).sort((a, b) => (isJoint(a) - isJoint(b)) || a.localeCompare(b, 'fr'));
     const nbPers = new Set(gifts.flatMap(g => people(g['Personne']))).size;
+    const real = gifts.filter(g => !isPending(g));
+    const todo = new Set(gifts.filter(isPending).map(g => g['Personne'])).size;
     const planned = gifts.filter(g => g['Statut'] === TO_BUY).length;
     const shipping = gifts.filter(g => g['Statut'] === SHIPPING).length;
     const bought = gifts.filter(g => g['Statut'] === 'Acheté').length;
@@ -426,7 +436,7 @@ function renderHisto() {
       <div class="event-head" onclick="toggleEv('${js(key)}', ${!open})">
         <div class="event-ico ${cls}">${ico}</div>
         <div class="ttl"><b>${esc(evTitle(ev.occ, ev.label, ev.year))}</b>
-          <small>${gifts.length} cadeau${gifts.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${planned ? ` · <span style="color:var(--or)">${planned} à acheter</span>` : ''}${shipping ? ` · <span style="color:#7a3fb0">${shipping} en livraison</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
+          <small>${real.length} cadeau${real.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${todo ? ` · <span style="color:var(--rouge)">${todo} sans cadeau</span>` : ''}${planned ? ` · <span style="color:var(--or)">${planned} à acheter</span>` : ''}${shipping ? ` · <span style="color:#7a3fb0">${shipping} en livraison</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
         <span class="chev">›</span>
       </div>
       <div class="event-body">
@@ -434,14 +444,19 @@ function renderHisto() {
           <div class="recip-name">${esc(r)}${isJoint(r) ? '<br><span class="joint">👥 commun</span>' : ''}</div>
           <div class="recip-gifts">${byRecip[r].map(g => giftLine(g)).join('')}</div>
         </div>`).join('')}
-        <button class="event-add" onclick="openForm('idees',{},'${js(key)}')">+ Ajouter un cadeau à cet événement</button>
+        <div class="event-actions">
+          <button class="event-add" onclick="openForm('idees',{},'${js(key)}')">+ Cadeau</button>
+          <button class="event-add" onclick="eventPeopleForm('${js(key)}')">+ Personnes</button>
+        </div>
       </div>
     </div>`;
   });
-  return shown ? h : `<div class="empty">Aucun cadeau trouvé.</div>`;
+  return shown ? h : h + `<div class="empty">Aucun cadeau trouvé.</div>`;
 }
 
 function giftLine(g, extra = '') {
+  if (isPending(g)) return `<div class="gift pending" onclick="editItem('cadeaux','${g.ID}')">${extra}
+    <div class="row"><div class="t">🔎 Cadeau à trouver</div><span class="badge b-A_trouver">+ cadeau</span></div></div>`;
   return `<div class="gift" onclick="editItem('cadeaux','${g.ID}')">
     ${extra}
     <div class="row"><div class="t">${esc(g['Cadeau'])}</div>${g['Statut'] !== 'Offert' ? `<span class="badge ${bcls(g['Statut'])}">${esc(g['Statut'])}</span>` : ''}</div>
@@ -530,7 +545,10 @@ window.addEventListener('popstate', () => {
   else if (S.person) { S.person = null; render(); }
   else if (S.tab !== 'idees') { S.tab = 'idees'; render(); window.scrollTo(0, 0); }
 });
-function editItem(type, id) { openForm(type, S.data[type].find(x => x.ID === id)); }
+function editItem(type, id) {
+  if (String(id).startsWith('tmp')) return toast('Enregistrement en cours, réessaie dans un instant…');
+  openForm(type, S.data[type].find(x => x.ID === id));
+}
 
 /* Sélecteur de personnes (plusieurs = cadeau commun) */
 let picked = [];
@@ -623,7 +641,7 @@ function openForm(type, item, def) {
     ${destSelect(def)}
     ${field('Cadeau / idée', 'titre', title)}
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
-    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift ? (item['Statut'] || TO_BUY) : TO_BUY, '', statusOpts(wasGift ? item['Statut'] : ''))}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
+    <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift && !isPending(item) ? (item['Statut'] || TO_BUY) : TO_BUY, '', statusOpts(wasGift && !isPending(item) ? item['Statut'] : ''))}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
     ${linksField(item)}${field('Notes', 'Notes', notesOf(item), 'textarea')}
     <div class="hint" id="movehint"></div>
     <div class="btns">${isNew ? '' : `<button type="button" class="danger" onclick="del('${type}','${item.ID}')">🗑</button>`}
@@ -664,7 +682,7 @@ function openForm(type, item, def) {
     if (!isNew && newType === type) {
       // simple modification : affichage immédiat, enregistrement en arrière-plan
       obj.ID = item.ID;
-      upsert(type, obj); render(); toast('Enregistré ✓');
+      upsert(type, obj); if (dest) clearPending(obj); render(); toast('Enregistré ✓');
       return background('saveItem', type, obj);
     }
     // nouvelle saisie, ou déplacement idée ⇄ événement
@@ -676,7 +694,9 @@ function openForm(type, item, def) {
     }
     toast('Enregistrement…');
     try {
-      upsert(newType, await call('saveItem', newType, obj)); render();
+      upsert(newType, await call('saveItem', newType, obj));
+      if (dest) clearPending(obj);
+      render();
       if (!isNew) {
         if (wasGift) background('deleteItem', 'cadeaux', item.ID);
         else background('saveItem', 'idees', { ID: item.ID, 'Statut': 'Offert' });
@@ -731,6 +751,62 @@ function giveIdea(id) {
 }
 
 /* ---------- Bouton + : ajout rapide avec choix de la destination (idée ou événement) ---------- */
+/* ---------- Événement avec une simple liste de personnes ----------
+   Chaque personne ajoutée sans cadeau devient une ligne « Cadeau à trouver »,
+   pour ne pas l'oublier. Toucher la ligne permet ensuite de saisir son cadeau. */
+function eventPeopleForm(key) {
+  const ev = key ? events().find(e => evOptKey(e) === key) : null;
+  const already = ev ? new Set(ev.gifts.flatMap(g => people(g['Personne']).map(p => p.toLowerCase()))) : new Set();
+  picked = [];
+  $('sheet').innerHTML = `<h4>${ev ? '👥 Ajouter des personnes' : '➕ Nouvel événement'}</h4>
+    ${ev ? `<div class="hint">${esc(evTitle(ev.occ, ev.label, ev.year))}</div>` : ''}
+    <form id="f">
+    ${ev ? '' : `<div class="grid2">${field('Événement', 'Occasion', 'Noël', '', OCCASIONS)}${field('Année', 'Année', thisYear, 'number')}</div>
+    ${evNameField('Événement', 'Noël', '')}`}
+    <label>Personnes à ne pas oublier</label><div id="pickwrap">${pickerHtml()}</div>
+    <div class="hint">Chaque personne sélectionnée est ajoutée séparément, avec « Cadeau à trouver ». Tu pourras saisir son cadeau plus tard.${already.size ? ' Les personnes déjà présentes dans cet événement sont ignorées.' : ''}</div>
+    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">${ev ? 'Ajouter' : "Créer l'événement"}</button></div></form>`;
+  showSheet();
+  $('f').onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target).entries());
+    const year = ev ? ev.year : Number(d['Année']), occ = ev ? ev.occ : d.Occasion;
+    const label = ev ? ev.label : (NAMED.includes(occ) ? (d['Événement'] || '').trim() : '');
+    const who = picked.filter(p => !already.has(p.toLowerCase()));
+    if (!who.length) return toast(picked.length ? 'Ces personnes sont déjà dans l\'événement' : 'Choisis au moins une personne');
+    closeForm();
+    const rows = who.map((p, i) => ({ ID: 'tmp' + Date.now() + i, 'Personne': p, 'Cadeau': '', 'Année': year, 'Occasion': occ,
+                                      'Événement': label, 'Statut': PENDING, 'Lien': '', 'Prix': '', 'Notes': '' }));
+    rows.forEach(r => S.data.cadeaux.push(r));
+    S.open[evKey(rows[0])] = true; saveCache(); render();
+    toast(`${rows.length} personne${rows.length > 1 ? 's' : ''} ajoutée${rows.length > 1 ? 's' : ''} ✓`);
+    savePendingRows(rows);
+  };
+}
+/** Enregistre les lignes une par une (évite d'encombrer le script), en remplaçant les ID provisoires. */
+async function savePendingRows(rows) {
+  for (const r of rows) {
+    const tmp = r.ID;
+    try {
+      const saved = await call('saveItem', 'cadeaux', { ...r, ID: '' });
+      const i = S.data.cadeaux.findIndex(x => x.ID === tmp);
+      if (i >= 0) S.data.cadeaux[i] = fixItem(saved); else background('deleteItem', 'cadeaux', saved.ID);  // supprimé entre-temps
+      saveCache();
+    } catch (e) { return load(); }
+  }
+  render();
+}
+/** Retire la ligne « Cadeau à trouver » d'une personne quand un vrai cadeau lui est ajouté dans le même événement. */
+function clearPending(gift) {
+  const k = evKey(gift), who = people(gift['Personne']).map(p => p.toLowerCase());
+  S.data.cadeaux.filter(g => isPending(g) && g.ID !== gift.ID && evKey(g) === k && who.includes(String(g['Personne']).toLowerCase()))
+    .forEach(g => {
+      S.data.cadeaux = S.data.cadeaux.filter(x => x.ID !== g.ID);
+      if (!String(g.ID).startsWith('tmp')) background('deleteItem', 'cadeaux', g.ID);
+    });
+  saveCache();
+}
+
 /** Bouton + Ajouter (et « + idée ») : nouvelle saisie, destination proposée selon l'onglet. */
 function quickAdd(forPerson) {
   const evs = events();
