@@ -174,6 +174,9 @@
   .seg input { display: none; }
   .seg span { display: block; text-align: center; padding: 10px 6px; border: 1px solid var(--bord); border-radius: 10px; font-size: 14px; color: var(--texte); cursor: pointer; font-weight: 600; }
   .seg input:checked + span { background: var(--vert); color: #fff; border-color: var(--vert); }
+  .sugg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .sugg:empty { display: none; }
+  .sugg .chip { padding: 5px 10px; font-size: 13px; background: var(--vert-clair); border-color: var(--vert-clair); color: var(--vert); }
   .hint { font-size: 12px; color: var(--doux); margin-top: 5px; }
   .btns { display: flex; gap: 8px; margin-top: 18px; }
   .btns button { flex: 1; padding: 13px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
@@ -335,7 +338,7 @@ function allPeople() {
 }
 
 /* ================= Version de l'appli ================= */
-const APP_VERSION = 10;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+const APP_VERSION = 11;   // à augmenter à chaque publication (avec VERSION dans sw.js)
 /** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
 async function forceUpdate() {
   toast('Mise à jour…');
@@ -656,12 +659,57 @@ function addPick() {
 
 /** Nom affiché de l'événement (ex. "Lisa" → "Anniversaire Lisa 2026"), visible seulement pour Anniversaire / Autre. */
 function evNameField(name, occ, value) {
-  return `<div class="evname" style="${NAMED.includes(occ) ? '' : 'display:none'}">${field('Nom dans le titre (ex. Lisa, Mariage Julie…)', name, value)}</div>`;
+  return `<div class="evname" style="${NAMED.includes(occ) ? '' : 'display:none'}">${sfield('Nom dans le titre (ex. Lisa, Mariage Julie…)', name, value, 'labels')}</div>`;
 }
 function bindEvName() {
   const sel = document.querySelector('#f select[name="Occasion"], #f select[name="occ"]');
   const box = document.querySelector('#f .evname');
   if (sel && box) sel.onchange = () => { box.style.display = NAMED.includes(sel.value) ? '' : 'none'; };
+}
+
+/* ---------- Suggestions pendant la saisie ----------
+   Les champs texte utiles proposent, au fil de la frappe, ce qui existe déjà dans l'appli. */
+const SUGG = {
+  // intitulés d'idées et de cadeaux déjà saisis (avec la saisie d'origine, pour pré-remplir prix et liens)
+  titres: () => {
+    const m = new Map();
+    S.data.idees.forEach(i => i['Idée'] && !m.has(norm(i['Idée'])) && m.set(norm(i['Idée']), { text: i['Idée'], item: i }));
+    S.data.cadeaux.forEach(g => g['Cadeau'] && !m.has(norm(g['Cadeau'])) && m.set(norm(g['Cadeau']), { text: g['Cadeau'], item: g }));
+    return [...m.values()];
+  },
+  // noms d'événements déjà utilisés (anniversaires, mariages…)
+  labels: () => [...new Set(S.data.cadeaux.map(g => String(g['Événement'] || '').trim()).filter(Boolean))].map(t => ({ text: t })),
+  // notes déjà écrites (ex. « Cachette : tiroir bonnet »)
+  notes: () => [...new Set([...S.data.cadeaux, ...S.data.idees].map(notesOf).filter(n => n && n.length < 60))].map(t => ({ text: t })),
+};
+function sfield(label, name, value, src, type = 'text') {
+  const input = type === 'textarea'
+    ? `<textarea name="${name}" rows="2" autocomplete="off" oninput="showSugg(this,'${src}')" onblur="hideSugg(this)">${esc(value)}</textarea>`
+    : `<input name="${name}" type="text" value="${esc(value)}" autocomplete="off" oninput="showSugg(this,'${src}')" onblur="hideSugg(this)">`;
+  return `<div class="sfield"><label>${label}</label>${input}<div class="sugg"></div></div>`;
+}
+let suggList = [];
+function showSugg(el, src) {
+  const box = el.parentNode.querySelector('.sugg');
+  const q = norm(el.value.trim());
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  suggList = SUGG[src]().filter(x => norm(x.text).includes(q) && norm(x.text) !== q)
+    .sort((a, b) => norm(a.text).indexOf(q) - norm(b.text).indexOf(q) || a.text.localeCompare(b.text, 'fr')).slice(0, 6);
+  box.innerHTML = suggList.map((x, i) => `<span class="chip" onmousedown="event.preventDefault()" onclick="pickSugg(this, ${i})">${esc(x.text)}</span>`).join('');
+}
+function hideSugg(el) { setTimeout(() => { const b = el.parentNode.querySelector('.sugg'); if (b) b.innerHTML = ''; }, 150); }
+function pickSugg(chip, i) {
+  const x = suggList[i], wrap = chip.closest('.sfield'), el = wrap.querySelector('input, textarea');
+  el.value = x.text; wrap.querySelector('.sugg').innerHTML = '';
+  // reprend le prix et les liens de la saisie d'origine si les champs sont encore vides
+  const f = $('f');
+  if (x.item && f) {
+    const prix = f.querySelector('[name="Prix"], [name="prix"]');
+    if (prix && !prix.value && x.item['Prix']) prix.value = x.item['Prix'];
+    const links = linksOf(x.item), box = $('links');
+    if (box && links.length && ![...box.querySelectorAll('input')].some(inp => inp.value.trim())) box.innerHTML = links.map(linkInput).join('');
+  }
+  el.focus();
 }
 
 function field(label, name, value, type = 'text', options) {
@@ -734,10 +782,10 @@ function openForm(type, item, def) {
   $('sheet').innerHTML = `<h4>${isNew ? '➕ Ajouter' : wasGift ? 'Modifier le cadeau' : "Modifier l'idée"}</h4>
     <form id="f">
     ${destSelect(def)}
-    ${field('Cadeau / idée', 'titre', title)}
+    ${sfield('Cadeau / idée', 'titre', title, 'titres')}
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
     <div class="grid2"><div id="stbox">${field('Statut', 'Statut', wasGift && !isPending(item) ? (item['Statut'] || TO_BUY) : TO_BUY, '', statusOpts(wasGift && !isPending(item) ? item['Statut'] : ''))}</div>${field('Prix (€)', 'Prix', item['Prix'], 'number')}</div>
-    ${linksField(item)}${field('Notes', 'Notes', notesOf(item), 'textarea')}
+    ${linksField(item)}${sfield('Notes', 'Notes', notesOf(item), 'notes', 'textarea')}
     <div class="hint" id="movehint"></div>
     <div class="btns">${isNew ? '' : `<button type="button" class="danger" onclick="del('${type}','${item.ID}')">🗑</button>`}
       <button type="button" class="secondary" onclick="closeForm()">Annuler</button>
@@ -810,7 +858,7 @@ function giveIdea(id) {
   picked = i['Personne'] === OTHERS ? [] : people(i['Personne']);
   $('sheet').innerHTML = `<h4>🎁 Offrir une idée</h4>
     <form id="f">
-    ${field('Cadeau', 'cadeau', i['Idée'])}
+    ${sfield('Cadeau', 'cadeau', i['Idée'], 'titres')}
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
     ${destSelect(activeEvents().length ? evOptKey(activeEvents()[0]) : 'new', true)}
     <div class="grid2">${field('Statut', 'statut', TO_BUY, '', STATUTS_C)}${field('Prix (€)', 'prix', i['Prix'], 'number')}</div>
