@@ -122,6 +122,13 @@
   .gift .m { font-size: 12px; color: var(--doux); margin-top: 2px; }
   .event-actions { display: flex; }
   .event-actions .event-add + .event-add { border-left: 1px solid var(--bord); }
+  .evmenu { border: none; background: none; font-size: 22px; line-height: 1; color: var(--doux); padding: 4px 8px; cursor: pointer; }
+  .event.arch { opacity: .75; }
+  .archbtn { display: block; width: 100%; margin-top: 6px; padding: 12px; border: none; border-radius: var(--rayon); background: #efece7; color: var(--texte); font-weight: 600; font-size: 14px; cursor: pointer; }
+  .menu { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .menu button { text-align: left; padding: 13px 14px; border: 1px solid var(--bord); border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; color: var(--texte); cursor: pointer; }
+  .menu button small { display: block; font-size: 13px; font-weight: 500; color: var(--doux); margin-top: 3px; }
+  .menu .danger-txt { color: var(--rouge); }
   .newev-btn { display: block; width: 100%; margin-bottom: 12px; padding: 13px; border-radius: var(--rayon); border: 1px dashed var(--vert); background: #fff; color: var(--vert); font-size: 15px; font-weight: 700; cursor: pointer; }
   .gift.pending .t { color: var(--doux); font-style: italic; }
   .b-A_trouver { background: var(--rouge-clair); color: var(--rouge); }
@@ -242,7 +249,7 @@ const isPending = g => g['Statut'] === PENDING;
 const STATUTS_C = [TO_BUY, SHIPPING, 'Acheté', 'Offert'];   // statuts d'un cadeau dans un événement
 const statusOpts = cur => cur && !STATUTS_C.includes(cur) ? [...STATUTS_C, cur] : STATUTS_C;   // garde un ancien statut (ex. Retourné)
 const STATUTS_I = ['À offrir', 'Offert', 'Archivée'];
-const S = { data: null, tab: 'idees', q: '', ideaPerson: 'all', othersOpen: false, person: null, open: {}, ideaOpen: {} };
+const S = { data: null, tab: 'idees', q: '', ideaPerson: 'all', othersOpen: false, person: null, open: {}, ideaOpen: {}, showArch: false };
 
 const $ = id => document.getElementById(id);
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -328,7 +335,7 @@ function allPeople() {
 }
 
 /* ================= Version de l'appli ================= */
-const APP_VERSION = 8;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+const APP_VERSION = 9;   // à augmenter à chaque publication (avec VERSION dans sw.js)
 /** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
 async function forceUpdate() {
   toast('Mise à jour…');
@@ -405,17 +412,32 @@ function ideaRow(i) {
 }
 
 /* ---------- 🎁 Événements ---------- */
+/* Événements archivés : leur clé est rangée avec la liste des personnes retirées
+   (préfixe « archive: »), ce qui évite toute modification du script Google. */
+const ARCH = 'archive:';
+const archKey = key => ARCH + String(key).toLowerCase();
+const isArchived = key => (S.data.hidden || []).includes(archKey(key));
+
+/** Tous les événements (archivés compris), du plus récent au plus ancien. */
 function events() {
   const map = {};
   S.data.cadeaux.forEach(g => (map[evKey(g)] ||= { year: Number(g['Année']), occ: g['Occasion'] || 'Autre', label: evLabel(g), gifts: [] }).gifts.push(g));
-  return Object.values(map).sort((a, b) => b.year - a.year || OCCASIONS.indexOf(a.occ) - OCCASIONS.indexOf(b.occ) || a.label.localeCompare(b.label, 'fr'));
+  return Object.values(map)
+    .map(ev => ({ ...ev, archived: isArchived(evOptKey(ev)) }))
+    .sort((a, b) => b.year - a.year || OCCASIONS.indexOf(a.occ) - OCCASIONS.indexOf(b.occ) || a.label.localeCompare(b.label, 'fr'));
 }
+/** Événements en cours (non archivés) : ceux proposés dans les listes de choix. */
+const activeEvents = () => events().filter(ev => !ev.archived);
 
 function renderHisto() {
-  const evs = events();
+  const all = events(), evs = all.filter(ev => !ev.archived), archived = all.filter(ev => ev.archived);
   let h = `<button class="newev-btn" onclick="eventPeopleForm()">➕ Nouvel événement</button>`, shown = 0;
-  if (!evs.length) return h + `<div class="empty">Aucun événement pour l'instant.</div>`;
-  evs.forEach((ev, idx) => {
+  if (!all.length) return h + `<div class="empty">Aucun événement pour l'instant.</div>`;
+  if (!evs.length && !S.q) h += `<div class="empty" style="padding:24px">Aucun événement en cours.</div>`;
+  const list = S.q || S.showArch ? [...evs, ...archived] : evs;
+  let archTitle = false;
+  list.forEach((ev, idx) => {
+    if (ev.archived && !archTitle) { archTitle = true; h += `<div class="section-title"><h2 style="font-size:14px;color:var(--doux)">🗄️ Événements archivés</h2></div>`; }
     const key = `${ev.year}|${ev.occ}|${ev.label}`;
     const gifts = ev.gifts.filter(g => match(g, ['Personne', 'Cadeau', 'Notes', 'Lien', 'Année', 'Occasion', 'Événement']));
     if (S.q && !gifts.length) return;
@@ -432,11 +454,12 @@ function renderHisto() {
     const shipping = gifts.filter(g => g['Statut'] === SHIPPING).length;
     const bought = gifts.filter(g => g['Statut'] === 'Acheté').length;
     const [ico, cls] = evIcon(ev.occ);
-    h += `<div class="event ${open ? 'open' : ''}">
+    h += `<div class="event ${open ? 'open' : ''} ${ev.archived ? 'arch' : ''}">
       <div class="event-head" onclick="toggleEv('${js(key)}', ${!open})">
         <div class="event-ico ${cls}">${ico}</div>
         <div class="ttl"><b>${esc(evTitle(ev.occ, ev.label, ev.year))}</b>
           <small>${real.length} cadeau${real.length > 1 ? 'x' : ''} · ${nbPers} personne${nbPers > 1 ? 's' : ''}${todo ? ` · <span style="color:var(--rouge)">${todo} sans cadeau</span>` : ''}${planned ? ` · <span style="color:var(--or)">${planned} à acheter</span>` : ''}${shipping ? ` · <span style="color:#7a3fb0">${shipping} en livraison</span>` : ''}${bought ? ` · <span style="color:#2f55b5">${bought} acheté${bought > 1 ? 's' : ''}</span>` : ''}</small></div>
+        <button class="evmenu" title="Gérer l'événement" onclick="event.stopPropagation();eventMenu('${js(key)}')">⋯</button>
         <span class="chev">›</span>
       </div>
       <div class="event-body">
@@ -451,7 +474,47 @@ function renderHisto() {
       </div>
     </div>`;
   });
-  return shown ? h : h + `<div class="empty">Aucun cadeau trouvé.</div>`;
+  if (!shown && S.q) h += `<div class="empty">Aucun cadeau trouvé.</div>`;
+  if (archived.length && !S.q) h += `<button class="archbtn" onclick="setF('showArch', ${!S.showArch})">🗄️ ${S.showArch ? 'Masquer' : 'Voir'} les événements archivés (${archived.length})</button>`;
+  return h;
+}
+
+/* ---------- Gérer un événement : archiver / désarchiver / supprimer ---------- */
+function eventMenu(key) {
+  const ev = events().find(e => evOptKey(e) === key);
+  if (!ev) return;
+  const n = ev.gifts.length;
+  $('sheet').innerHTML = `<h4>${evIcon(ev.occ)[0]} ${esc(evTitle(ev.occ, ev.label, ev.year))}</h4>
+    <div class="hint">${n} ligne${n > 1 ? 's' : ''} (cadeaux et personnes à ne pas oublier)</div>
+    <div class="menu">
+      <button onclick="archiveEvent('${js(key)}', ${!ev.archived})">${ev.archived ? '📤 Désarchiver' : "🗄️ Archiver l'événement"}
+        <small>${ev.archived ? 'Il revient dans les événements en cours et dans les listes de choix.' : "Il est rangé en bas de l'onglet et n'est plus proposé dans les listes. Rien n'est supprimé."}</small></button>
+      <button class="danger-txt" onclick="deleteEvent('${js(key)}')">🗑️ Supprimer l'événement
+        <small>Supprime définitivement ses ${n} ligne${n > 1 ? 's' : ''} du Google Sheet.</small></button>
+    </div>
+    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button></div>`;
+  showSheet();
+}
+function archiveEvent(key, on) {
+  const k = archKey(key);
+  S.data.hidden = on ? [...new Set([...(S.data.hidden || []), k])] : (S.data.hidden || []).filter(h => h !== k);
+  saveCache(); closeForm(); render();
+  toast(on ? 'Événement archivé ✓' : 'Événement désarchivé ✓');
+  background('setHidden', S.data.hidden);
+}
+async function deleteEvent(key) {
+  const ev = events().find(e => evOptKey(e) === key);
+  if (!ev) return;
+  if (!confirm(`Supprimer définitivement « ${evTitle(ev.occ, ev.label, ev.year)} » et ses ${ev.gifts.length} ligne(s) ?\n\nCette action ne peut pas être annulée. Pour simplement le ranger, choisis plutôt « Archiver ».`)) return;
+  const ids = ev.gifts.map(g => g.ID);
+  S.data.cadeaux = S.data.cadeaux.filter(g => !ids.includes(g.ID));
+  if (ev.archived) S.data.hidden = (S.data.hidden || []).filter(h => h !== archKey(key));
+  saveCache(); closeForm(); render(); toast('Événement supprimé');
+  for (const id of ids) {            // une suppression après l'autre, pour ne pas encombrer le script
+    if (String(id).startsWith('tmp')) continue;
+    try { await call('deleteItem', 'cadeaux', id); } catch (e) { return load(); }
+  }
+  if (ev.archived) background('setHidden', S.data.hidden);
 }
 
 function giftLine(g, extra = '') {
@@ -528,7 +591,7 @@ function openPerson(n) {
   else if (!n && S.person) navPop('person');
   S.person = n; render(); window.scrollTo(0, 0);
 }
-function showSheet() { $('ov').classList.add('on'); navPush('modal'); bindEvName(); }
+function showSheet() { if (!$('ov').classList.contains('on')) { $('ov').classList.add('on'); navPush('modal'); } $('sheet').scrollTop = 0; bindEvName(); }
 function closeForm() { if (!$('ov').classList.contains('on')) return; $('ov').classList.remove('on'); navPop('modal'); }
 
 /* ---------- Bouton retour du téléphone ----------
@@ -599,11 +662,12 @@ function linksField(item) {
    « Où ? » = Mes idées, un événement existant ou un nouvel événement.
    Changer la destination déplace la saisie : idée → événement, ou événement → idées. */
 const evOptKey = ev => `${ev.year}|${ev.occ}|${ev.label}`;
-function destSelect(def) {
-  const evs = events();
-  return `<div><label>Où ?</label><select name="dest" id="dest">
-    <option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>
-    <optgroup label="Dans un événement">
+function destSelect(def, noIdea) {
+  // événements en cours, plus l'événement actuel de la saisie s'il est archivé
+  const evs = events().filter(ev => !ev.archived || evOptKey(ev) === def);
+  return `<div><label>${noIdea ? 'Pour quel événement ?' : 'Où ?'}</label><select name="dest" id="dest">
+    ${noIdea ? '' : `<option value="idea" ${def === 'idea' ? 'selected' : ''}>💡 Mes idées (sans événement)</option>`}
+    <optgroup label="${noIdea ? 'Événements en cours' : 'Dans un événement'}">
       ${evs.map(ev => { const k = evOptKey(ev); return `<option value="${esc(k)}" ${k === def ? 'selected' : ''}>${evIcon(ev.occ)[0]} ${esc(evTitle(ev.occ, ev.label, ev.year))}</option>`; }).join('')}
     </optgroup>
     <option value="new" ${def === 'new' ? 'selected' : ''}>➕ Nouvel événement…</option>
@@ -612,6 +676,16 @@ function destSelect(def) {
     <div class="grid2">${field('Événement', 'Occasion', 'Noël', '', OCCASIONS)}${field('Année', 'Année', thisYear, 'number')}</div>
     ${evNameField('Événement', 'Noël', '')}
   </div>`;
+}
+/** Affiche les champs « Nouvel événement » quand on le choisit. */
+function bindDest(extra) {
+  const sync = () => {
+    const v = $('dest').value;
+    $('newev').style.display = v === 'new' ? '' : 'none';
+    if (v === 'new') $('f').querySelector('.evname').style.display = NAMED.includes($('f').Occasion.value) ? '' : 'none';
+    if (extra) extra(v);
+  };
+  $('dest').onchange = sync; sync();
 }
 function readDest(d) {
   if (d.dest === 'idea') return null;
@@ -653,15 +727,12 @@ function openForm(type, item, def) {
     $('f')['Année'].value = item['Année'] || thisYear;
   }
   showSheet();
-  const sync = () => {
-    const v = $('dest').value, toIdea = v === 'idea';
-    $('newev').style.display = v === 'new' ? '' : 'none';
-    if (v === 'new') $('f').querySelector('.evname').style.display = NAMED.includes($('f').Occasion.value) ? '' : 'none';
+  bindDest(v => {
+    const toIdea = v === 'idea';
     $('stbox').style.visibility = toIdea ? 'hidden' : 'visible';
     $('movehint').textContent = isNew ? '' : wasGift && toIdea ? '↩️ Ce cadeau sera retiré de son événement et remis dans tes idées.'
       : !wasGift && !toIdea ? "🎁 Cette idée sera ajoutée à l'événement et retirée de tes idées." : '';
-  };
-  $('dest').onchange = sync; sync();
+  });
 
   $('f').onsubmit = async e => {
     e.preventDefault();
@@ -720,8 +791,7 @@ function giveIdea(id) {
     <form id="f">
     ${field('Cadeau', 'cadeau', i['Idée'])}
     <label>Pour qui ?</label><div id="pickwrap">${pickerHtml()}</div>
-    <div class="grid2">${field('Événement', 'occ', 'Noël', '', OCCASIONS)}${field('Année', 'annee', thisYear, 'number')}</div>
-    ${evNameField('label', 'Noël', '')}
+    ${destSelect(activeEvents().length ? evOptKey(activeEvents()[0]) : 'new', true)}
     <div class="grid2">${field('Statut', 'statut', TO_BUY, '', STATUTS_C)}${field('Prix (€)', 'prix', i['Prix'], 'number')}</div>
     <label>Et l'idée ?</label>
     <div class="seg">
@@ -729,13 +799,14 @@ function giveIdea(id) {
       <label><input type="radio" name="keep" value="1"><span>La garder</span></label>
     </div>
     <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button><button type="submit" class="primary">Ajouter à l'événement</button></div></form>`;
-  showSheet();
+  showSheet(); bindDest();
   $('f').onsubmit = async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target).entries());
     if (!picked.length) return toast('Choisis au moins une personne');
     if (!d.cadeau.trim()) return toast('Indique le cadeau');
-    const label = NAMED.includes(d.occ) ? (d.label || '').trim() : '';
+    const dest = readDest(d);
+    d.annee = dest.year; d.occ = dest.occ; const label = dest.label;
     closeForm(); toast('Enregistrement…');
     if (d.keep !== '1') { upsert('idees', { ID: id, 'Statut': 'Offert' }); render(); }   // l'idée disparaît tout de suite
     S.open[evKey({ 'Année': d.annee, 'Occasion': d.occ, 'Événement': label })] = true;
@@ -745,7 +816,7 @@ function giveIdea(id) {
         personne: joinPeople(picked), cadeau: d.cadeau.trim(), keepIdea: d.keep === '1',
       });
       upsert('cadeaux', res.gift); if (res.idea) upsert('idees', res.idea);
-      render(); toast('Ajouté à ' + evTitle(d.occ, label, d.annee) + ' ✓');
+      clearPending(res.gift); render(); toast('Ajouté à ' + evTitle(d.occ, label, d.annee) + ' ✓');
     } catch (err) { load(); }
   };
 }
@@ -809,7 +880,7 @@ function clearPending(gift) {
 
 /** Bouton + Ajouter (et « + idée ») : nouvelle saisie, destination proposée selon l'onglet. */
 function quickAdd(forPerson) {
-  const evs = events();
+  const evs = activeEvents();
   const person = forPerson || (S.tab === 'idees' ? (S.ideaPerson !== 'all' ? S.ideaPerson : '') : (S.person || ''));
   const def = forPerson || S.tab === 'idees' || !evs.length ? 'idea' : evOptKey(evs[0]);
   openForm('idees', { 'Personne': person && (forPerson || person !== OTHERS) ? person : '' }, def);
@@ -826,7 +897,15 @@ document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => {
 let deb; $('q').oninput = e => { clearTimeout(deb); deb = setTimeout(() => { S.q = e.target.value.trim(); render(); }, 150); };
 $('clr').onclick = () => { $('q').value = ''; S.q = ''; render(); };
 $('ov').onclick = e => { if (e.target.id === 'ov') closeForm(); };
-$('fab').onclick = () => quickAdd();
+$('fab').onclick = () => {
+  $('sheet').innerHTML = `<h4>➕ Ajouter</h4>
+    <div class="menu">
+      <button onclick="quickAdd()">💡 Une idée ou un cadeau<small>Dans tes idées ou directement dans un événement.</small></button>
+      <button onclick="eventPeopleForm()">📅 Un événement<small>Avec la liste des personnes à ne pas oublier.</small></button>
+    </div>
+    <div class="btns"><button type="button" class="secondary" onclick="closeForm()">Annuler</button></div>`;
+  showSheet();
+};
 window.addEventListener('resize', () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px'));
 /* ---------- Démarrage : affichage immédiat depuis le cache, puis mise à jour ---------- */
 function showSetup() {
