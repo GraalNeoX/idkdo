@@ -163,7 +163,7 @@
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 150px; overflow: auto; padding: 2px; }
   .picker .chip { padding: 6px 11px; font-size: 14px; }
-  .picker-new { display: flex; gap: 6px; margin-top: 8px; }
+  .picker-new { display: flex; gap: 6px; margin-bottom: 8px; }
   .picker-new input { flex: 1; }
   .picker-new button { border: none; background: var(--vert-clair); color: var(--vert); border-radius: 10px; padding: 0 14px; font-weight: 700; cursor: pointer; }
   .linkrow { display: flex; gap: 6px; margin-bottom: 6px; }
@@ -335,7 +335,7 @@ function allPeople() {
 }
 
 /* ================= Version de l'appli ================= */
-const APP_VERSION = 9;   // à augmenter à chaque publication (avec VERSION dans sw.js)
+const APP_VERSION = 10;   // à augmenter à chaque publication (avec VERSION dans sw.js)
 /** Supprime la version gardée en mémoire et recharge la dernière version publiée. */
 async function forceUpdate() {
   toast('Mise à jour…');
@@ -617,20 +617,41 @@ function editItem(type, id) {
 let picked = [];
 function pickerHtml() {
   const all = [...new Set([...allPeople(), ...picked])].sort((a, b) => a.localeCompare(b, 'fr'));
-  return `<div class="picker" id="pk">${all.map(p => `<span class="chip ${picked.includes(p) ? 'on' : ''}" onclick="togglePick('${js(p)}')">${esc(p)}</span>`).join('')}</div>
-    <div class="picker-new"><input id="newp" placeholder="Nouvelle personne…"><button type="button" onclick="addPick()">Ajouter</button></div>
+  return `<div class="picker-new"><input id="newp" placeholder="🔍 Chercher ou ajouter une personne…" autocomplete="off"
+      oninput="filterPick()" onkeydown="if(event.key==='Enter'){event.preventDefault();addPick();}"><button type="button" onclick="addPick()">Ajouter</button></div>
+    <div class="picker" id="pk">${all.map(p => `<span class="chip ${picked.includes(p) ? 'on' : ''}" onclick="togglePick('${js(p)}')">${esc(p)}</span>`).join('')}</div>
     <div class="hint" id="pkhint">${pickHint()}</div>`;
+}
+/** Filtre les personnes proposées au fur et à mesure de la saisie (les personnes cochées restent visibles). */
+function filterPick() {
+  const q = norm($('newp').value.trim());
+  let shown = 0;
+  document.querySelectorAll('#pk .chip').forEach(c => {
+    const ok = !q || norm(c.textContent).includes(q) || picked.includes(c.textContent);
+    c.style.display = ok ? '' : 'none';
+    if (ok && q && !picked.includes(c.textContent)) shown++;
+  });
+  $('pkhint').innerHTML = q && !shown ? `Aucune personne trouvée : touche <b>Ajouter</b> (ou Entrée) pour créer « ${esc($('newp').value.trim())} ».`
+    : q ? 'Touche un nom pour le sélectionner, ou Entrée pour prendre le premier.' : pickHint();
 }
 function pickHint() { return picked.length > 1 ? `👥 Cadeau commun : ${esc(joinPeople(picked))}` : picked.length ? `Pour : ${esc(picked[0])}` : 'Sélectionne une ou plusieurs personnes (plusieurs = cadeau commun).'; }
 function togglePick(p) {
   picked = picked.includes(p) ? picked.filter(x => x !== p) : [...picked, p];
   document.querySelectorAll('#pk .chip').forEach(c => c.classList.toggle('on', picked.includes(c.textContent)));
+  if ($('newp').value) { $('newp').value = ''; filterPick(); }   // après un choix, on réaffiche tout le monde
   $('pkhint').innerHTML = pickHint();
 }
 function addPick() {
   const v = $('newp').value.trim(); if (!v) return;
-  if (!picked.includes(v)) picked.push(v);
-  $('newp').value = ''; $('pickwrap').innerHTML = pickerHtml();
+  const q = norm(v);
+  const all = [...new Set([...allPeople(), ...picked])];
+  // nom existant (même écrit autrement) ou première personne proposée par le filtre
+  const exact = all.find(p => norm(p) === q);
+  const first = all.filter(p => !picked.includes(p) && norm(p).includes(q)).sort((a, b) => a.localeCompare(b, 'fr'))[0];
+  const name = exact || first || v;
+  if (!picked.includes(name)) picked.push(name);
+  $('pickwrap').innerHTML = pickerHtml();
+  $('newp').focus();
 }
 
 /** Nom affiché de l'événement (ex. "Lisa" → "Anniversaire Lisa 2026"), visible seulement pour Anniversaire / Autre. */
